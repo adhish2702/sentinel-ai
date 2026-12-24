@@ -11,7 +11,7 @@ All planned parts are built and run together on the development machine. Nothing
 | 3 | Model comparison, clustering, similarity, SHAP and LIME, outliers | Done |
 | 4 | Deep learning and computer vision | Done, trained and run on the GPU |
 | 5 | Generative AI | Done without a language model. The two provider adapters have only been tested against simulated replies |
-| 6 | MLOps, CI, Docker, documentation | Written. CI and Docker have never run: this machine has no Docker and the project is not on GitHub |
+| 6 | MLOps, CI, Docker, documentation | Done. GitHub Actions builds both Docker images, starts the whole stack and gets an answer from it |
 | 7 | End-to-end verification | Done locally, see below |
 
 ## What was checked
@@ -41,13 +41,14 @@ How to repeat them: [docs/TESTING.md](docs/TESTING.md). Faults found and fixed o
 
 ## Not tested
 
-- Docker images, the Compose stack and the CI workflows
+- The Docker stack with data loaded and models trained. CI starts it empty
+- The GPU image, and the workflow for slow tests
 - A real language model (no key on this machine)
 - Installation on another computer
 - The DVC remote and the S3-compatible server of the Compose file. The app itself keeps uploads, videos and models on the local disk
 
 ## Next steps
 
-1. Push to GitHub. CI then builds and starts the Docker stack for the first time.
+1. Load the data and train the models inside the Docker stack on a machine that has Docker.
 2. Add an API key and compare the analyst's answers with and without a language model.
 3. Train the detector on football pictures (`computer_vision/detection/finetune.py`) to find the ball more often.

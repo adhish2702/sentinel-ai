@@ -6,8 +6,8 @@
 | [Docker Compose](#docker-compose) | One server, or one low-cost cloud machine |
 | [AWS](#aws-reference-architecture) | Several users, managed database, GPU worker on demand |
 
-**Not tested yet.** The machine this project was built on has no Docker, so the images have never been built or started there.
-The CI workflow builds both, starts the whole Compose stack and calls it, so the first push to GitHub is the first real test.
+**Tested only in part.** The machine this project was built on has no Docker. GitHub Actions builds both images, starts the whole
+Compose stack and calls it, but without data or trained models.
 [What has not been tested](#what-has-not-been-tested) lists the rest.
 
 ## Data licence comes first
@@ -267,9 +267,9 @@ CI has no match data, so tests use synthetic or seeded rows. No workflow publish
 
 ## What has not been tested
 
-- Building or running any container, the nginx configuration, and Compose profiles
+- The containers with data loaded and models trained, video analysis in a container, and the Compose profiles
 - The GPU override and the CUDA image
 - `scripts/setup.sh` on Linux or macOS (it ran in Git Bash on Windows)
-- GitHub Actions runs
+- The GitHub workflow for slow tests
 - The object storage service and a DVC remote
 - Everything in the AWS section

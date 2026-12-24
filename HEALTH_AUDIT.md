@@ -129,6 +129,7 @@ While fixing issue 14 I broke predictions on the running server for a few minute
 | Explanations gave a sentence to factors with almost no influence | No minimum size. Now a quarter of the strongest factor |
 | Names such as `N''Golo Kanté` and `Stadio Renato Dall''Ara` | Escaped apostrophes in the source data |
 | Every outlier scored "100" | A rank was shown as a score. Now a numbered list |
+| Names with an accented first letter were sorted after Z | The order followed the language settings of the database |
 | Request for a deleted dataset or video (404) | The page asked for the deleted item once more |
 
 ## Final run
@@ -140,4 +141,5 @@ While fixing issue 14 I broke predictions on the running server for a few minute
 | `scripts/dev.py up` | API, worker and frontend ready after 23 s, all stopped cleanly |
 | Browser | Every address shows content. Sign-in, prediction, scouting, report, chat, dataset upload, video, training, model switch and drift check were carried out |
 
-Not tested: Docker and CI (not available here), a real language model (no key), installation on another computer.
+Not tested: the Docker stack with data and models (GitHub Actions starts it empty), a real language model (no key), installation
+on another computer.
