@@ -1,6 +1,7 @@
 """Configuration files name real files, ports, commands and settings. Images are built in CI only."""
 
 import importlib.util
+import os
 import re
 import shlex
 import sys
@@ -158,8 +159,9 @@ def create_env(monkeypatch, tmp_path):
 
 
 def test_create_env_generates_working_settings_without_printing_them(create_env, tmp_path, capsys, monkeypatch):
-    for key in ("DATABASE_URL", "JWT_SECRET", "ADMIN_PASSWORD", "ADMIN_EMAIL"):
-        monkeypatch.delenv(f"SENTINEL_{key}", raising=False)
+    # variables of the machine that runs the tests win over the file
+    for key in [k for k in os.environ if k.startswith("SENTINEL_")]:
+        monkeypatch.delenv(key)
     create_env.main()
     settings = Settings(_env_file=tmp_path / ".env")
     assert len(settings.jwt_secret) >= 32 and len(settings.admin_password) >= 12

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, defer
 from backend.core.cache import cached, ensure_fresh
 from backend.core.engines import engine
 from backend.core.errors import Invalid, NotFound
-from backend.core.text import folded
+from backend.core.text import alphabetical, folded
 from backend.schemas.api import (
     ClusterMap,
     HiddenValuePlayer,
@@ -35,7 +35,7 @@ MAX_COMPARE = 5
 RATE_MIN_MINUTES = 900
 
 SORT_COLUMNS = {
-    "name": Player.short_name, "team": Team.name, "position": PlayerSeasonStats.position,
+    "name": alphabetical(Player.short_name), "team": alphabetical(Team.name), "position": PlayerSeasonStats.position,
     "matches": PlayerSeasonStats.matches, "starts": PlayerSeasonStats.starts, "minutes": PlayerSeasonStats.minutes,
     "goals": PlayerSeasonStats.goals, "assists": PlayerSeasonStats.assists, "xg": PlayerSeasonStats.xg,
     "xa": PlayerSeasonStats.xa, "performance_score": PlayerProfile.performance_score,

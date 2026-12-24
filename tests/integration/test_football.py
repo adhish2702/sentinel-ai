@@ -106,7 +106,8 @@ def test_filters(get):
 
 
 def test_teams_can_be_filtered_and_searched_without_accents(get):
-    assert len(get("/teams")) == 8
+    assert [t["name"] for t in get("/teams")] == [
+        "Alavés", "Arsenal", "Brighton", "Cádiz", "Chelsea", "Deportivo", "Derby", "Real Betis"]
     assert {t["id"] for t in get("/teams", competition_id=ENGLAND, season=NEW)} == {ARSENAL, BRIGHTON, CHELSEA, DERBY}
     assert [t["name"] for t in get("/teams", search="alaves")] == ["Alavés"]
     assert [t["name"] for t in get("/teams", search="CÁDIZ")] == ["Cádiz"]

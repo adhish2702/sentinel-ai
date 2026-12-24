@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from backend.core.cache import cached
 from backend.core.errors import NotFound, Unavailable
-from backend.core.text import folded
+from backend.core.text import alphabetical, folded
 from backend.schemas.api import CompetitionOut, FiltersOut, MatchRow, MetricInfo, Page, TeamRef
 from shared.db.models import Competition, Match, PlayerSeasonStats, Team
 
@@ -85,7 +85,7 @@ def latest_season(db: Session, competition_id: int | None = None) -> str | None:
 
 # ----------------------------------------------------------------------------------- teams ---
 def list_teams(db: Session, competition_id: int | None, season: str | None, search: str | None) -> list[TeamRef]:
-    query = select(Team.id).order_by(Team.name)
+    query = select(Team.id).order_by(alphabetical(Team.name))
     if competition_id is not None or season is not None:
         played = _filtered(select(Match.id), competition_id, season).where(
             or_(Match.home_team_id == Team.id, Match.away_team_id == Team.id))

@@ -75,7 +75,8 @@ def test_filters_combine(call):
 
 def test_sorting_and_metrics(call):
     assert ids(call("/players", sort="goals"))[0] == STRIKER
-    assert ids(call("/players", sort="name", order="asc"))[0] == STRIKER  # "Olivier Striker"
+    # alphabetical whatever the language settings of the database: Ł is next to L, Ö is next to O
+    assert ids(call("/players", sort="name", order="asc")) == [DEFENDER, STRIKER, OZIL, PLAYMAKER, KEEPER, SUBSTITUTE]
     page = call("/players", sort="xa_p90", metrics="shots_p90,xa_p90", min_minutes=900, page_size=2)
     assert ids(page) == [OZIL, PLAYMAKER]
     assert page["items"][0]["metrics"] == {"shots_p90": 2.0, "xa_p90": 0.4}
