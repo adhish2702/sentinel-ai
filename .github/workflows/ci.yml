@@ -1,0 +1,161 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+  NODE_VERSION: "22"
+
+jobs:
+  lint:
+    name: Python lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      # setup-uv publishes exact version tags only
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: false
+      # the version pinned in requirements-dev.txt, without installing everything else
+      - run: uvx "$(grep '^ruff==' requirements-dev.txt)" check --output-format=github .
+
+  python-tests:
+    name: Python tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_USER: sentinel
+          # throwaway database that only exists while this job runs
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: sentinel
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready --username sentinel --dbname sentinel"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      # tests/conftest.py creates and migrates its own sentinel_test databases on this server
+      SENTINEL_DATABASE_URL: postgresql+psycopg://sentinel:ci-only@localhost:5432/sentinel
+      SENTINEL_RUNTIME_DIR: ${{ github.workspace }}/.runtime
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          activate-environment: true
+          enable-cache: true
+          cache-dependency-glob: requirements*.txt
+      - name: System libraries for OpenCV
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0t64
+      - run: uv pip install --torch-backend cpu -r requirements-dev.txt
+      - run: python -m pytest -m "not slow" --junitxml=pytest.xml
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: pytest-report
+          path: pytest.xml
+          retention-days: 7
+
+  frontend:
+    name: Frontend ${{ matrix.check }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [lint, typecheck, test, build]
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run ${{ matrix.check }}
+
+  images:
+    name: Docker images and Compose stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Build the backend image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/backend.Dockerfile
+          tags: sentinel-ai-backend:local
+          load: true
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,scope=backend,mode=max
+      - name: Build the frontend image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/frontend.Dockerfile
+          tags: sentinel-ai-frontend:local
+          load: true
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,scope=frontend,mode=max
+      - name: Native libraries load in the backend image
+        run: >-
+          docker run --rm sentinel-ai-backend:local python -c
+          "import cv2, faiss, lightgbm, shap, torch, torchvision, ultralytics, xgboost; print(torch.__version__)"
+      - name: No restricted data or secrets in the backend image
+        run: |
+          docker run --rm sentinel-ai-backend:local sh -c '
+            test ! -e /app/.env && test ! -e /app/data/raw && test ! -e /app/data/processed'
+      - name: The whole stack starts and answers
+        run: |
+          python3 scripts/create_env.py
+          docker compose up --detach --no-build --wait --wait-timeout 240
+          curl --fail --silent --show-error http://localhost:8080/healthz
+          curl --fail --silent --show-error http://localhost:8080/api/v1/health
+          curl --fail --silent --show-error http://localhost:8080/a/client/side/route | grep '<div id="root">'
+      - name: Container logs
+        if: failure()
+        run: docker compose ps --all; docker compose logs --no-color --tail 200
+      - name: Stop the stack
+        if: always()
+        run: docker compose down --volumes
+
+  audit:
+    name: Dependency audit (informational)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # a newly published advisory must not block an unrelated change
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Python packages
+        run: |
+          uv pip compile requirements.txt --python-version "$PYTHON_VERSION" --output-file audit.txt --quiet
+          uvx pip-audit --requirement audit.txt --no-deps --disable-pip
+      - name: Frontend packages
+        if: always()
+        working-directory: frontend
+        run: npm audit --omit=dev

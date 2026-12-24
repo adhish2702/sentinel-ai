@@ -1,0 +1,174 @@
+# The whole platform on one host. Quick start and first data load: docs/DEPLOYMENT.md
+#   docker compose up -d --build                      http://localhost:8080
+#   docker compose --profile mlflow up -d             plus http://localhost:5000
+#   docker compose --profile object-storage up -d     plus an S3-compatible server on port 7070
+# Secrets come from .env. There are no default passwords: a missing one stops the command.
+name: sentinel-ai
+
+x-backend: &backend
+  image: sentinel-ai-backend:${SENTINEL_IMAGE_TAG:-local}
+  build:
+    context: .
+    dockerfile: docker/backend.Dockerfile
+    args:
+      TORCH_BACKEND: ${TORCH_BACKEND:-cpu}
+  environment: &backend-environment
+    SENTINEL_ENVIRONMENT: production
+    SENTINEL_LOG_LEVEL: ${SENTINEL_LOG_LEVEL:-INFO}
+    # The password goes into a URL: use letters, digits, "-" and "_" only.
+    SENTINEL_DATABASE_URL: postgresql+psycopg://sentinel:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/sentinel
+    SENTINEL_JWT_SECRET: ${SENTINEL_JWT_SECRET:?set SENTINEL_JWT_SECRET in .env}
+    SENTINEL_ADMIN_EMAIL: ${SENTINEL_ADMIN_EMAIL:?set SENTINEL_ADMIN_EMAIL in .env}
+    SENTINEL_ADMIN_PASSWORD: ${SENTINEL_ADMIN_PASSWORD:?set SENTINEL_ADMIN_PASSWORD in .env}
+    SENTINEL_ALLOW_REGISTRATION: ${SENTINEL_ALLOW_REGISTRATION:-false}
+    # The browser only talks to the frontend container, which forwards /api: no other origin.
+    SENTINEL_CORS_ORIGINS: "[]"
+    SENTINEL_LLM_PROVIDER: ${SENTINEL_LLM_PROVIDER:-auto}
+    SENTINEL_ANTHROPIC_API_KEY: ${SENTINEL_ANTHROPIC_API_KEY:-}
+    SENTINEL_ANTHROPIC_MODEL: ${SENTINEL_ANTHROPIC_MODEL:-claude-opus-5-6}
+    SENTINEL_OPENAI_BASE_URL: ${SENTINEL_OPENAI_BASE_URL:-}
+    SENTINEL_OPENAI_API_KEY: ${SENTINEL_OPENAI_API_KEY:-}
+    SENTINEL_OPENAI_MODEL: ${SENTINEL_OPENAI_MODEL:-}
+    SENTINEL_YOLO_MODEL: ${SENTINEL_YOLO_MODEL:-yolo11n.pt}
+    SENTINEL_CV_DEVICE: ${SENTINEL_CV_DEVICE:-auto}
+    SENTINEL_CV_MAX_FRAMES: ${SENTINEL_CV_MAX_FRAMES:-1500}
+  volumes:
+    - sentinel-data:/var/lib/sentinel
+  extra_hosts:
+    # lets the analyst reach a local model server such as Ollama on the host
+    - host.docker.internal:host-gateway
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_USER: sentinel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: sentinel
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready --username sentinel --dbname sentinel"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  migrate:
+    <<: *backend
+    command: ["python", "-m", "alembic", "upgrade", "head"]
+    restart: "no"
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend:
+    <<: *backend
+    environment:
+      <<: *backend-environment
+      # Safe because port 8000 is not published: only the frontend container can connect.
+      FORWARDED_ALLOW_IPS: "*"
+    expose: ["8000"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "backend.worker"]
+    healthcheck:
+      test: ["CMD", "python", "docker/healthcheck.py", "worker"]
+      interval: 30s
+      timeout: 10s
+      retries: 4
+      start_period: 40s
+    # PyTorch data loaders exchange batches through shared memory
+    shm_size: 1gb
+    # time to put a running job back into the queue
+    stop_grace_period: 60s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  frontend:
+    image: sentinel-ai-frontend:${SENTINEL_IMAGE_TAG:-local}
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+    ports:
+      # Only this machine. Put a TLS proxy in front before opening it to a network.
+      - "127.0.0.1:${SENTINEL_HTTP_PORT:-8080}:8080"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  mlflow:
+    <<: *backend
+    profiles: [mlflow]
+    environment: {}
+    command:
+      - mlflow
+      - server
+      - --backend-store-uri
+      - sqlite:////var/lib/sentinel/runtime/mlflow.db
+      - --default-artifact-root
+      - file:///var/lib/sentinel/runtime/mlartifacts
+      - --host
+      - 0.0.0.0
+      - --port
+      - "5000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+    ports:
+      # MLflow has no login here, so it is never published beyond this machine
+      - "127.0.0.1:${MLFLOW_PORT:-5000}:5000"
+
+  # Versity S3 Gateway. The official MinIO images are no longer published.
+  object-storage:
+    image: versity/versitygw:v1.12.0
+    profiles: [object-storage]
+    environment:
+      ROOT_ACCESS_KEY: ${SENTINEL_S3_ACCESS_KEY:-}
+      ROOT_SECRET_KEY: ${SENTINEL_S3_SECRET_KEY:-}
+      VGW_PORT: ":7070"
+      VGW_HEALTH: /health
+    # Interpolated for every command, so a missing key cannot stop Compose itself: the service refuses.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if [ -z "$$ROOT_ACCESS_KEY" ] || [ -z "$$ROOT_SECRET_KEY" ]; then
+          echo "Set SENTINEL_S3_ACCESS_KEY and SENTINEL_S3_SECRET_KEY in .env" >&2
+          exit 1
+        fi
+        exec versitygw posix /data
+    volumes:
+      - object-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:7070/health"]
+      interval: 15s
+      timeout: 4s
+      retries: 4
+    ports:
+      - "127.0.0.1:${OBJECT_STORAGE_PORT:-7070}:7070"
+    security_opt: ["no-new-privileges:true"]
+    restart: "on-failure:3"
+
+volumes:
+  postgres-data:
+  sentinel-data:
+  object-data:

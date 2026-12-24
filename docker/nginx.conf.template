@@ -1,0 +1,67 @@
+# Serves the built frontend and forwards /api to the backend.
+# ${API_UPSTREAM} and ${NGINX_LOCAL_RESOLVERS} are filled in when the container starts.
+
+# Behind a TLS-terminating load balancer the original scheme arrives in this header.
+map $http_x_forwarded_proto $original_scheme {
+    default $scheme;
+    https   https;
+}
+
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+    server_tokens off;
+
+    # A name in a variable is resolved again while running, so the backend can be replaced.
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
+
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1024;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    location /api/ {
+        set $api_upstream ${API_UPSTREAM};
+        proxy_pass $api_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Connection "";
+        # Replaced, not appended: a client must not be able to choose its own address for rate limits.
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $original_scheme;
+
+        # Slightly above SENTINEL_MAX_VIDEO_UPLOAD_MB (500), so that the API sends the error message.
+        client_max_body_size 510m;
+        client_body_timeout 300s;
+        # Stream uploads to the API and video to the browser instead of spooling them to disk here.
+        # Range requests pass through unchanged, which is what seeking in a video needs.
+        proxy_request_buffering off;
+        proxy_buffering off;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+    }
+
+    location /assets/ {
+        # Vite puts a content hash in these names, so a changed file always has a new name.
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        add_header X-Content-Type-Options "nosniff" always;
+        try_files $uri =404;
+    }
+
+    location / {
+        add_header Cache-Control "no-cache";
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        # Client-side routes have no file of their own.
+        try_files $uri $uri/ /index.html;
+    }
+}

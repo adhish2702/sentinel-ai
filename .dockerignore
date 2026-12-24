@@ -1,0 +1,26 @@
+# Allow list: everything is excluded unless named here. This keeps .env, the raw data, the parquet
+# files (StatsBomb data must not be redistributed) and node_modules out of every image.
+*
+!requirements.txt
+!alembic.ini
+!params.yaml
+!docker
+!migrations
+!shared
+!ml_engine
+!recommendation_engine
+!deep_learning
+!computer_vision
+!nlp_engine
+!mlops
+!backend
+!frontend
+!data/sample
+
+**/.env*
+**/__pycache__
+**/*.pyc
+frontend/node_modules
+frontend/dist
+frontend/coverage
+mlops/metrics

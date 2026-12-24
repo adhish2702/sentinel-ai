@@ -1,0 +1,42 @@
+# Tests that train a model or process a video. Started by hand: Actions > ML tests > Run workflow.
+name: ML tests
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  slow-tests:
+    name: Slow tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_USER: sentinel
+          # throwaway database that only exists while this job runs
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: sentinel
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready --username sentinel --dbname sentinel"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      # tests/conftest.py creates and migrates its own sentinel_test databases on this server
+      SENTINEL_DATABASE_URL: postgresql+psycopg://sentinel:ci-only@localhost:5432/sentinel
+      SENTINEL_RUNTIME_DIR: ${{ github.workspace }}/.runtime
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.12"
+          activate-environment: true
+          enable-cache: true
+          cache-dependency-glob: requirements*.txt
+      - name: System libraries for OpenCV
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0t64
+      - run: uv pip install --torch-backend cpu -r requirements-dev.txt
+      - run: python -m pytest -m slow --durations=20

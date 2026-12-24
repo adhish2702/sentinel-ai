@@ -1,0 +1,40 @@
+# Direct dependencies, pinned to the versions the project is tested with (Python 3.12+).
+# PyTorch: the default index gives CPU builds on Windows and macOS. For CUDA install first with
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu130
+numpy==2.5.5
+pandas==3.1.2
+pyarrow==26.0.1
+scikit-learn==1.10.0
+xgboost==3.5.0
+lightgbm==4.7.0
+shap==0.54.1
+lime==0.2.0.1
+sqlalchemy==2.1.10
+psycopg==3.3.11
+psycopg-binary==3.3.11
+alembic==1.20.1
+fastapi==0.168.4
+uvicorn==0.58.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+email-validator==2.4.0
+python-multipart==0.0.37
+pyjwt==2.15.1
+argon2-cffi==25.1.0
+httpx==0.29.0
+joblib==1.6.0
+psutil==7.2.2
+mlflow==3.19.0
+# evidently 0.7.23 (newest) cannot be imported next to pandas 3; mlops/drift.py computes the same tests with scipy
+dvc==3.67.1
+opencv-python==5.1.0.95
+imageio-ffmpeg==0.8.2
+ultralytics==8.4.254
+lap==0.5.14
+sentence-transformers==6.3.0
+transformers==5.27.1
+faiss-cpu==1.16.1
+anthropic==2.25.0
+boto3==1.45.8
+torch>=2.14
+torchvision>=0.29

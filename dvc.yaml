@@ -1,0 +1,99 @@
+# Reproducible pipeline: `dvc repro` runs what changed, `dvc dag` draws it. See docs/DEPLOYMENT.md.
+#
+# DVC versions the files below. The database and the model registry are side effects that DVC
+# cannot see: `ingest` loads PostgreSQL before exporting the parquet files, and every train stage
+# registers its models in PostgreSQL and writes artifacts to SENTINEL_RUNTIME_DIR/models. The JSON
+# files in mlops/metrics name the registered versions and are committed to git as the link between
+# a commit and the registry.
+stages:
+  download:
+    desc: Public match results, StatsBomb events (kept in the runtime directory) and a SHA-256 manifest
+    cmd: python -m ml_engine.data.download
+    deps:
+      - ml_engine/data/download.py
+    outs:
+      # persist: downloads are resumable, so the files must survive the start of the stage
+      - data/raw/openfootball:
+          persist: true
+      - data/raw/manifest.json:
+          persist: true
+
+  ingest:
+    desc: Load PostgreSQL and export the parquet files that every model reads
+    cmd: python -m ml_engine.data.ingest
+    deps:
+      - data/raw/openfootball
+      # hashes of the raw event files, which live outside the repository
+      - data/raw/manifest.json
+      - ml_engine/data
+      - shared/db/models.py
+    outs:
+      - data/processed/matches.parquet
+      - data/processed/shots.parquet
+      - data/processed/player_match_stats.parquet
+      - data/processed/player_season_stats.parquet
+      - data/processed/metadata.json
+
+  train_match_outcome:
+    cmd: python -m mlops.train --pipeline match_outcome --metrics-file mlops/metrics/match_outcome.json
+    deps:
+      - data/processed/matches.parquet
+      - ml_engine/feature_engineering
+      - ml_engine/training/match_outcome.py
+    metrics:
+      - mlops/metrics/match_outcome.json:
+          cache: false
+
+  train_xg:
+    cmd: python -m mlops.train --pipeline xg --metrics-file mlops/metrics/xg.json
+    deps:
+      - data/processed/shots.parquet
+      - ml_engine/training/xg.py
+    metrics:
+      - mlops/metrics/xg.json:
+          cache: false
+
+  train_players:
+    cmd: python -m mlops.train --pipeline players --metrics-file mlops/metrics/players.json
+    deps:
+      - data/processed/player_season_stats.parquet
+      - ml_engine/metrics_catalogue.py
+      - recommendation_engine
+    metrics:
+      - mlops/metrics/players.json:
+          cache: false
+
+  train_anomaly:
+    cmd: python -m mlops.train --pipeline anomaly --metrics-file mlops/metrics/anomaly.json
+    deps:
+      - data/processed/matches.parquet
+      - data/processed/player_match_stats.parquet
+      - ml_engine/anomaly
+    metrics:
+      - mlops/metrics/anomaly.json:
+          cache: false
+
+  train_deep:
+    cmd: python -m mlops.train --pipeline deep --metrics-file mlops/metrics/deep.json
+    deps:
+      - data/processed/matches.parquet
+      - data/processed/player_match_stats.parquet
+      - data/processed/player_season_stats.parquet
+      - deep_learning
+      # the role network fills a column of the rows that train_players creates
+      - mlops/metrics/players.json
+    metrics:
+      - mlops/metrics/deep.json:
+          cache: false
+
+  drift:
+    cmd: python -m mlops.drift --metrics-file mlops/metrics/drift.json
+    deps:
+      - data/processed/matches.parquet
+      - ml_engine/feature_engineering
+      - mlops/drift.py
+    params:
+      - drift
+    metrics:
+      - mlops/metrics/drift.json:
+          cache: false

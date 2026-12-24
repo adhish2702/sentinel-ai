@@ -1,0 +1,11 @@
+# NVIDIA GPU for the worker (video analysis and training). Needs the NVIDIA Container Toolkit.
+#   TORCH_BACKEND=cu130 docker compose -f docker-compose.yml -f docker/compose.gpu.yml up -d --build
+services:
+  worker:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

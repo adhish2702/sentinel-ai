@@ -1,0 +1,37 @@
+# Testing
+
+| Group | Tests | Covers |
+| --- | --- | --- |
+| `tests/unit/ml`, `tests/unit/data`, `test_architecture.py` | 119 | Features without look-ahead, models, calibration, parsing, import direction |
+| `tests/unit/nlp` | 107 | Name recognition, answers, reports, number checks, provider adapters |
+| `tests/unit/mlops` | 52 | Training orchestration, drift, experiments, Docker and Compose files |
+| `tests/unit/cv`, `tests/unit/deep` | 60 | Tracking and distances on drawn clips with known answers, networks, sequences, anomaly scores |
+| `tests/integration` | 150 | API with a real PostgreSQL database: access, uploads, jobs, worker |
+| `frontend/src/**/*.test.ts(x)` | 18 | Routing, error pages, chat, model names, scouting profiles, video positions |
+
+## Run them
+
+```bash
+python -m pytest                          # everything
+python -m pytest -m "not slow"            # without the tests that train models
+python -m ruff check .
+npm --prefix frontend test
+npm --prefix frontend run typecheck
+npm --prefix frontend run lint
+```
+
+`python scripts/check.py` runs the checks together.
+
+Integration tests need the PostgreSQL server from `.env`. They create their own databases, named `sentinel_test*`, and refuse any
+other name, so they never touch the `sentinel` database. No test calls a remote language model.
+
+## Rules
+
+- A fixed fault gets a test that fails without the fix.
+- Match features are tested for look-ahead: changing a later result must not change an earlier feature.
+- Measurements are tested against known answers: a drawn clip with a known distance, a league table counted by hand.
+- Tests that take more than ten seconds are marked `slow`.
+
+## Checked by hand
+
+Screens were looked at in Chrome at 1440 and 390 pixels wide. Not automated: there are no browser tests in the repository.

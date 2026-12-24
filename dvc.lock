@@ -1,0 +1,61 @@
+schema: '2.0'
+stages:
+  download:
+    cmd: python -m ml_engine.data.download
+    deps:
+    - path: ml_engine/data/download.py
+      hash: md5
+      md5: 406139cb1c0b5eba0bcfc35760f15849
+      size: 7460
+    outs:
+    - path: data/raw/manifest.json
+      hash: md5
+      md5: 443320a5a9f435cdc37d1c830d7798b9
+      size: 465323
+    - path: data/raw/openfootball
+      hash: md5
+      md5: f34e687a99ef19c01e73286edd7037fa.dir
+      size: 7830022
+      nfiles: 76
+  ingest:
+    cmd: python -m ml_engine.data.ingest
+    deps:
+    - path: data/raw/manifest.json
+      hash: md5
+      md5: 443320a5a9f435cdc37d1c830d7798b9
+      size: 465323
+    - path: data/raw/openfootball
+      hash: md5
+      md5: f34e687a99ef19c01e73286edd7037fa.dir
+      size: 7830022
+      nfiles: 76
+    - path: ml_engine/data
+      hash: md5
+      md5: 9d82b7e68b658855acc5911fe673402d.dir
+      size: 58599
+      nfiles: 6
+    - path: shared/db/models.py
+      hash: md5
+      md5: 71e19d23977f766a08c5c3755b38d1ec
+      size: 18190
+    outs:
+    - path: data/processed/matches.parquet
+      hash: md5
+      md5: 014c6377bbde12fe6dce64299b19b4ac
+      size: 446051
+    - path: data/processed/metadata.json
+      hash: md5
+      md5: d595017ffb663a84179fd0652c269072
+      size: 168
+    - path: data/processed/player_match_stats.parquet
+      hash: md5
+      md5: 8194336472c1b373870548f6c3742503
+      size: 2060612
+    - path: data/processed/player_season_stats.parquet
+      hash: md5
+      md5: aa4da44847cef17d110c53301ed644cd
+      size: 1039708
+    - path: data/processed/shots.parquet
+      hash: md5
+      md5: ab87a34c276596eb4b85a84d38d18e44
+      size: 2495504

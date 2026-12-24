@@ -1,0 +1,7 @@
+# Read by mlops/drift.py. DVC re-runs the drift stage when a value here changes.
+drift:
+  reference_from: "2017/2018"  # first season of the reference period
+  reference_to: "2021/2022"    # last season of the reference period
+  current_from: "2025/2026"    # the current period runs from this season to the newest match
+  feature_threshold: 0.1       # distance from which one feature counts as drifted
+  dataset_share: 0.5           # share of drifted features from which the dataset counts as drifted

@@ -1,0 +1,5 @@
+# uv overrides for the container image: packages that requirements.txt names or pulls in but the
+# running services never import. They stay out of the image to keep it smaller.
+nvidia-nccl-cu13 ; sys_platform == 'never'  # multi-GPU communication for XGBoost
+dvc ; sys_platform == 'never'               # used from a working copy, not in a container
+evidently ; sys_platform == 'never'         # cannot be imported next to pandas 3, see mlops/drift.py

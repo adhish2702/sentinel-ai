@@ -1,0 +1,8 @@
+# Byte code changes whenever a module is imported and must not make a stage look outdated.
+__pycache__
+*.pyc
+# Large trees without DVC files; skipping them keeps `dvc status` fast.
+frontend/node_modules
+.git
+.ruff_cache
+.pytest_cache
