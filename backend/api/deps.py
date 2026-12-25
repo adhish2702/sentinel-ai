@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from typing import Annotated
 
 from fastapi import Depends, Query, Request
@@ -17,7 +17,15 @@ from shared.db.models import User
 _bearer = HTTPBearer(auto_error=False, description="Access token from POST /auth/login")
 
 
-def get_db() -> Iterator[Session]:
+async def db_slot(request: Request) -> AsyncIterator[None]:
+    """Lets only as many requests near the database as there are connections. A request changes threads
+    several times while it holds its connection: without this limit, waiting requests could hold every
+    connection that the busy threads are waiting for, and nothing would move until the pool gives up."""
+    async with request.app.state.db_slots:
+        yield
+
+
+def get_db(_: Annotated[None, Depends(db_slot, scope="function")]) -> Iterator[Session]:
     session = SessionLocal()
     try:
         yield session
@@ -25,7 +33,8 @@ def get_db() -> Iterator[Session]:
         session.close()  # rolls back whatever the service did not commit
 
 
-DbSession = Annotated[Session, Depends(get_db)]
+# "function": closed before the answer is sent, so that a slow download does not hold a connection
+DbSession = Annotated[Session, Depends(get_db, scope="function")]
 
 
 def current_user(

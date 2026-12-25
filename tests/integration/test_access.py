@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import re
+import threading
 import uuid
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from shared.db import session_scope
+from shared.db import get_engine, session_scope
 from shared.db.models import ChatSession, Job
 
 API = "/api/v1"
@@ -117,3 +120,18 @@ def test_the_last_admin_is_protected(client, admin, admin_headers):
         assert client.patch(f"{API}/users/{admin.id}", headers=admin_headers, json=change).status_code == 409
     assert client.patch(f"{API}/users/999999", headers=admin_headers, json={}).status_code == 404
     assert client.patch(f"{API}/users/{admin.id}", headers=admin_headers, json={"role": "owner"}).status_code == 422
+
+
+def test_a_burst_of_requests_does_not_run_out_of_connections(client, auth_headers, monkeypatch):
+    """More requests at once than there are connections. A request that kept its connection between the
+    login check and the route would block the others, and wait for one of their threads itself."""
+    monkeypatch.setattr(get_engine().pool, "_timeout", 3)  # 30 seconds outside this test
+    burst = 60
+    everyone_ready = threading.Barrier(burst)
+
+    def visit(index: int) -> int:
+        everyone_ready.wait(timeout=10)
+        return client.get(API + ("/jobs", "/auth/me", "/teams")[index % 3], headers=auth_headers).status_code
+
+    with ThreadPoolExecutor(burst) as pool:
+        assert Counter(pool.map(visit, range(burst))) == {200: burst}

@@ -6,6 +6,7 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import anyio
 import anyio.to_thread
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -38,10 +39,11 @@ log = logging.getLogger("sentinel.api")
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings, backend = get_settings(), get_backend_settings()
     settings.ensure_dirs()
     anyio.to_thread.current_default_thread_limiter().total_tokens = backend.request_threads
+    app.state.db_slots = anyio.Semaphore(backend.request_threads)
     with session_scope() as session:
         ensure_admin(session)
     log.info("api started", extra={"environment": settings.environment, "version": APP_VERSION})

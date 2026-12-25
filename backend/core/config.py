@@ -39,8 +39,8 @@ class BackendSettings(BaseSettings):
     registrations_per_ip_per_hour: int = 30
     analyst_messages_per_minute: int = 20
 
-    # Threads that run the plain ``def`` routes. Kept below pool_size + max_overflow (20) of the
-    # database pool so that requests never queue for a connection.
+    # Threads that run the plain ``def`` routes, and requests that may use the database at once. Kept
+    # below pool_size + max_overflow (20) of the database pool so that nobody queues for a connection.
     request_threads: int = 16
 
 
