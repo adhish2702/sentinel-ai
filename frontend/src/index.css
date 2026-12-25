@@ -278,6 +278,103 @@
     opacity: 0.45;
   }
 
+  /* The button of an account form: see KickButton. The label stays in the middle, the ball moves in the
+     lane to its right. Both the ball and its line move by transform only. */
+  .kick {
+    position: relative;
+    overflow: hidden;
+    --ball: 0.5rem;
+    --kick: 0.5s var(--ease-out);
+  }
+  .kick::before {
+    content: '';
+    flex: 1;
+  }
+  .kick:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+  .kick-lane {
+    position: relative;
+    flex: 1;
+    align-self: stretch;
+  }
+  .kick-ball {
+    position: absolute;
+    inset: 0;
+    transition: transform var(--kick);
+    animation: receive 0.75s 0.15s var(--ease-out) backwards;
+  }
+  .kick-ball::before {
+    content: '';
+    position: absolute;
+    top: calc(50% - var(--ball) / 2);
+    left: 0;
+    width: var(--ball);
+    height: var(--ball);
+    border-radius: 50%;
+    background: var(--color-night);
+  }
+  .kick-trail {
+    position: absolute;
+    top: calc(50% - 0.75px);
+    left: calc(var(--ball) / 2);
+    right: calc(var(--ball) / 2);
+    height: 1.5px;
+    background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--color-night) 55%, transparent));
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform var(--kick);
+  }
+  @media (hover: hover) {
+    .kick:hover:not(:disabled) .kick-ball {
+      transform: translateX(calc(100% - var(--ball)));
+    }
+    .kick:hover:not(:disabled) .kick-trail {
+      transform: scaleX(1);
+    }
+  }
+  .kick:focus-visible:not(:disabled) .kick-ball {
+    transform: translateX(calc(100% - var(--ball)));
+  }
+  .kick:focus-visible:not(:disabled) .kick-trail {
+    transform: scaleX(1);
+  }
+  .kick:active:not(:disabled) .kick-ball {
+    transform: translateX(calc(100% + 2rem));
+    transition-duration: 0.16s;
+  }
+  .kick[aria-busy] .kick-ball {
+    animation: one-two 0.5s ease-in-out infinite alternate;
+  }
+  @keyframes receive {
+    from {
+      transform: translateX(calc(100% + 2rem));
+    }
+  }
+  @keyframes one-two {
+    from {
+      transform: translateX(calc(100% - var(--ball)));
+    }
+    to {
+      transform: none;
+    }
+  }
+
+  /* A link whose lime underline is drawn from the left. */
+  .link-draw {
+    color: var(--color-ink);
+    padding-bottom: 2px;
+    background:
+      linear-gradient(var(--color-accent), var(--color-accent)) left bottom / 0 1.5px no-repeat,
+      linear-gradient(var(--color-edge), var(--color-edge)) left bottom / 100% 1px no-repeat;
+    transition: background-size 0.3s var(--ease-out);
+  }
+  .link-draw:is(:hover, :focus-visible) {
+    background-size:
+      100% 1.5px,
+      100% 1px;
+  }
+
   .skeleton {
     border-radius: 6px;
     background: linear-gradient(90deg, var(--color-raise) 30%, color-mix(in oklab, var(--color-raise) 70%, var(--color-edge)) 50%, var(--color-raise) 70%);

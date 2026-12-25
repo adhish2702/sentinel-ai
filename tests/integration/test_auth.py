@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 import datetime as dt
+import re
+import smtplib
+from concurrent.futures import ThreadPoolExecutor
 
 import jwt
 import pytest
 from sqlalchemy import select
 
-from backend.core import security
-from backend.core.config import validate_startup_settings
+from backend.core import mail, security
+from backend.core.config import get_backend_settings, validate_startup_settings
 from backend.services.auth import ensure_admin
 from shared.config import get_settings
 from shared.db.models import User
@@ -173,7 +176,154 @@ def test_oversized_preferences_are_rejected(client, auth_headers):
     assert answer.status_code == 422
 
 
+# ------------------------------------------------------------------------- password reset ---
+NEW_PASSWORD = "a-brand-new-password"
+
+
+def ask_for_link(client, email="analyst@example.com", **request):
+    return client.post(f"{API}/auth/forgot-password", json={"email": email}, **request)
+
+
+def saved_token(email="analyst@example.com") -> str:
+    """The token in the message that was saved because the tests have no mail server."""
+    text = (mail.outbox() / f"{email}.txt").read_text(encoding="utf-8")
+    return re.search(r"^http://localhost:5173/reset-password#token=(\S+)$", text, re.MULTILINE)[1]
+
+
+def use_token(client, token, password=NEW_PASSWORD):
+    return client.post(f"{API}/auth/reset-password", json={"token": token, "new_password": password})
+
+
+def test_password_reset(client, auth_headers):
+    asked = ask_for_link(client, "Analyst@Example.com")
+    assert asked.status_code == 202
+    assert asked.json() == {"sends_email": False, "valid_minutes": 30}
+    token = saved_token()
+
+    changed = use_token(client, token)
+    assert changed.status_code == 200
+    assert client.get(f"{API}/auth/me", headers=bearer(changed.json()["access_token"])).status_code == 200
+    assert client.get(f"{API}/auth/me", headers=auth_headers).status_code == 401  # signed out everywhere else
+    login = {"email": "analyst@example.com"}
+    assert client.post(f"{API}/auth/login", json={**login, "password": TEST_PASSWORD}).status_code == 401
+    assert client.post(f"{API}/auth/login", json={**login, "password": NEW_PASSWORD}).status_code == 200
+
+    again = use_token(client, token, "yet-another-password")
+    assert again.status_code == 422
+    assert "already used" in again.json()["detail"]
+
+
+def test_a_reset_link_works_once_even_when_used_twice_at_the_same_moment(client, analyst):
+    token = security.create_reset_token(analyst)
+    with ThreadPoolExecutor(4) as pool:
+        codes = list(pool.map(lambda n: use_token(client, token, f"password-number-{n}").status_code, range(4)))
+    assert sorted(codes) == [200, 422, 422, 422]
+
+
+def test_asking_for_a_link_does_not_show_which_accounts_exist(client, analyst, make_user):
+    make_user("disabled@example.com", is_active=False)
+    emails = ("analyst@example.com", "nobody@example.com", "disabled@example.com")
+    answers = [ask_for_link(client, email) for email in emails]
+    assert {a.status_code for a in answers} == {202}
+    assert len({a.text for a in answers}) == 1
+    assert [f.name for f in mail.outbox().iterdir()] == ["analyst@example.com.txt"]
+    for email in emails:
+        codes = [ask_for_link(client, email).status_code for _ in range(5)]
+        assert codes == [202] * 4 + [429], email
+
+
+def test_a_failing_mail_server_does_not_change_the_answer(client, analyst, monkeypatch, caplog):
+    def refuse(*_):
+        raise smtplib.SMTPServerDisconnected("gone")
+
+    monkeypatch.setattr(mail, "send", refuse)
+    assert ask_for_link(client).status_code == 202
+    assert "could not be sent" in caplog.text
+    assert "token=" not in caplog.text
+
+
+def test_bad_reset_tokens_are_rejected(client, analyst, make_user):
+    claims = {"sub": str(analyst.id), "exp": dt.datetime.now(dt.UTC) + dt.timedelta(minutes=5),
+              "stamp": security._credential_stamp(analyst)}
+
+    def signed(key="reset", **change):
+        body = {k: v for k, v in (claims | change).items() if v is not None}
+        return jwt.encode(body, security._key(key), algorithm="HS256")
+
+    bad = {
+        "an access token": security.create_access_token(analyst)[0],
+        "key of access tokens": signed("access"),
+        "expired": signed(exp=dt.datetime.now(dt.UTC) - dt.timedelta(minutes=1)),
+        "no expiry": signed(exp=None),
+        "older password": signed(stamp="0" * 16),
+        "another user": signed(sub="999999"),
+        "disabled account": security.create_reset_token(make_user("disabled@example.com", is_active=False)),
+        "garbage": "abc",
+    }
+    for reason, token in bad.items():
+        assert use_token(client, token).status_code == 422, reason
+    assert use_token(client, signed(), "short").status_code == 422
+    assert client.get(f"{API}/auth/me", headers=bearer(signed())).status_code == 401, "a reset link is no session"
+    assert use_token(client, signed()).status_code == 200
+
+
+def test_the_link_ignores_the_host_header_and_the_message_ignores_the_display_name(client, analyst, db_session):
+    db_session.get(User, analyst.id).display_name = "Claim your prize at evil.example"
+    db_session.commit()
+    ask_for_link(client, headers={"Host": "evil.example", "X-Forwarded-Host": "evil.example"})
+    assert "evil.example" not in (mail.outbox() / "analyst@example.com.txt").read_text(encoding="utf-8")
+
+
+def test_an_address_cannot_choose_the_folder_of_its_message(client, make_user):
+    make_user("../../up/x@example.com")
+    mail.send("../../up/x@example.com", "Subject", "Text")
+    assert [f.name for f in mail.outbox().iterdir()] == [".._.._up_x@example.com.txt"]
+
+
+def test_reset_mail_goes_through_the_mail_server(client, analyst, monkeypatch):
+    calls = []
+
+    class Server:
+        def __init__(self, host, port, timeout):
+            calls.append(("connect", host, port))
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            calls.append(("quit",))
+
+        def starttls(self, context):
+            assert context.check_hostname
+            calls.append(("starttls",))
+
+        def login(self, username, password):
+            calls.append(("login", username, password))
+
+        def send_message(self, message):
+            calls.append(("send", message["From"], message["To"], message.get_content()))
+
+    settings = get_backend_settings()
+    for name, value in {"smtp_host": "smtp.example.com", "smtp_username": "app@example.com",
+                        "smtp_password": "mail-password", "public_url": "https://sentinel.example.com/"}.items():
+        monkeypatch.setattr(settings, name, value)
+    monkeypatch.setattr(smtplib, "SMTP", Server)
+
+    assert ask_for_link(client).json()["sends_email"] is True
+    assert [c[0] for c in calls] == ["connect", "starttls", "login", "send", "quit"]
+    assert calls[3][1:3] == ("app@example.com", "analyst@example.com")
+    link = re.search(r"https://sentinel\.example\.com/reset-password#token=(\S+)", calls[3][3])
+    assert use_token(client, link[1]).status_code == 200
+    assert not mail.outbox().exists()
+
+
 # -------------------------------------------------------------------------- startup rules ---
+def test_refuses_to_start_with_a_mail_server_but_no_sender(monkeypatch):
+    monkeypatch.setattr(get_backend_settings(), "smtp_host", "smtp.example.com")
+    with pytest.raises(RuntimeError, match="SENTINEL_SMTP_FROM"):
+        validate_startup_settings()
+
+
 @pytest.mark.parametrize("secret", ["", "too-short"])
 def test_refuses_to_start_with_a_weak_secret(monkeypatch, secret):
     monkeypatch.setattr(get_settings(), "jwt_secret", secret)

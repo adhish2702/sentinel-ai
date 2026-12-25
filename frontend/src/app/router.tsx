@@ -57,6 +57,8 @@ const app: RouteObject[] = [
 export const routes: RouteObject[] = [
   { path: '/', lazy: page(() => import('@/features/landing/LandingPage')) },
   { path: '/sign-in', lazy: page(() => import('@/features/auth/SignInPage')) },
+  { path: '/forgot-password', lazy: page(() => import('@/features/auth/ForgotPasswordPage')) },
+  { path: '/reset-password', lazy: page(() => import('@/features/auth/ResetPasswordPage')) },
   { path: '/register', lazy: page(() => import('@/features/auth/RegisterPage')) },
   {
     element: <RequireAuth />,

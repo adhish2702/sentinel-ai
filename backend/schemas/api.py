@@ -66,6 +66,22 @@ class PasswordChange(BaseModel):
     new_password: str = Field(min_length=10, max_length=128)
 
 
+class PasswordForgotten(BaseModel):
+    email: EmailStr
+
+
+class ResetLinkOut(BaseModel):
+    """The same for every address, so that nobody learns which ones have an account."""
+
+    sends_email: bool  # false: no mail server is set up, the link is saved on the server's computer
+    valid_minutes: int
+
+
+class PasswordReset(BaseModel):
+    token: str = Field(max_length=1024)
+    new_password: str = Field(min_length=10, max_length=128)
+
+
 class UserAdminUpdate(BaseModel):
     role: Literal["admin", "analyst"] | None = None
     is_active: bool | None = None

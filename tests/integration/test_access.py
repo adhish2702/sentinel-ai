@@ -15,6 +15,7 @@ from shared.db.models import ChatSession, Job
 
 API = "/api/v1"
 PUBLIC = {("GET", "/health"), ("GET", "/public/overview"), ("POST", "/auth/register"), ("POST", "/auth/login"),
+          ("POST", "/auth/forgot-password"), ("POST", "/auth/reset-password"),
           ("GET", "/media/{token}")}
 ADMIN_ONLY = {
     ("POST", "/models/train"), ("POST", "/models/{model_id}/activate"), ("POST", "/monitoring/drift"),

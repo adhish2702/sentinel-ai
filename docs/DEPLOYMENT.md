@@ -108,6 +108,8 @@ These matter in a deployment:
 | `SENTINEL_DATABASE_URL` | Set by Compose. Elsewhere `postgresql+psycopg://user:password@host:5432/sentinel` |
 | `SENTINEL_ENVIRONMENT` | `production` switches off `/docs` and `/openapi.json` |
 | `SENTINEL_ALLOW_REGISTRATION` | `false` closes self-registration. Compose uses `false` unless `.env` says otherwise |
+| `SENTINEL_SMTP_HOST`, `_PORT`, `_SECURITY`, `_USERNAME`, `_PASSWORD`, `_FROM` | Mail server for password resets. Without a host, each message is a file in `SENTINEL_RUNTIME_DIR/outbox` |
+| `SENTINEL_PUBLIC_URL` | Address that people open, used for the links in mails. Set it when the site has its own name |
 | `SENTINEL_DATA_DIR`, `SENTINEL_RUNTIME_DIR` | Must be storage that the API and the worker share |
 | `SENTINEL_ANTHROPIC_API_KEY` or `SENTINEL_OPENAI_*` | Optional. Without them the analyst answers from templates and says so |
 | `FORWARDED_ALLOW_IPS` | uvicorn trusts the client address from these proxies. `*` only if the API port is not reachable directly |

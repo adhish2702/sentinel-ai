@@ -10,8 +10,8 @@ curl -s -X POST http://localhost:8000/api/v1/auth/login \
   -H "Content-Type: application/json" -d '{"email": "you@example.com", "password": "..."}'
 ```
 
-Send the returned `access_token` with every further call as `Authorization: Bearer <token>`. Only the public endpoints, sign-up and
-sign-in work without it. Media links carry their own signature and expire.
+Send the returned `access_token` with every further call as `Authorization: Bearer <token>`. Only the public endpoints,
+sign-up, sign-in and password reset work without it. Media links carry their own signature and expire.
 
 Example:
 
@@ -64,6 +64,8 @@ Video analysis, training, imports and drift checks answer at once with a job. As
 | --- | --- | --- |
 | POST | `/auth/register` | Create an analyst account |
 | POST | `/auth/login` | Exchange email and password for an access token |
+| POST | `/auth/forgot-password` | Send a link that sets a new password. 202 with the same answer whether or not the account exists |
+| POST | `/auth/reset-password` | Set a new password with the `token` of that link; answers like a sign-in |
 | GET | `/auth/me` | The signed-in account |
 | PATCH | `/auth/me` | Update the display name or preferences |
 | POST | `/auth/change-password` | Change the password; all earlier tokens stop working |

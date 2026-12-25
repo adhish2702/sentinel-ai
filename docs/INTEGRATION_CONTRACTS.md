@@ -110,6 +110,7 @@ Registry names: `match_outcome`, `xg`, `player_clusters`, `player_anomaly`, `mat
 | --- | --- |
 | `GET /health` (public), `GET /public/overview` (public) | `{status}`, `DashboardSummary` |
 | `POST /auth/register`, `POST /auth/login` (public), `GET\|PATCH /auth/me`, `POST /auth/change-password` | `TokenOut`, `UserOut` |
+| `POST /auth/forgot-password` (`PasswordForgotten`), `POST /auth/reset-password` (`PasswordReset`), both public | `ResetLinkOut`, `TokenOut` |
 | `GET /meta/filters` | `FiltersOut` |
 | `GET /dashboard/summary?competition_id&season` | `DashboardSummary` |
 | `GET /dashboard/league-comparison?season`, `GET /dashboard/trends?competition_id` | `LeagueComparisonRow[]`, `TrendPoint[]` |

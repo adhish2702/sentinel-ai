@@ -88,6 +88,7 @@ learning framework is enough.
 ## Security
 
 - Argon2id password hashes, short HS256 tokens, role read from the database on each request, rate-limited sign in.
+- Password reset links are signed, work once and expire after 30 minutes. The answer is the same for unknown addresses.
 - Administrators only: dataset upload and ingestion, training, model activation, user management, drift runs.
 - Uploads are size-limited while streaming, checked by content, and stored under server-generated names.
 - No pickle or parquet uploads. Model files are read only from the runtime directory that the application itself writes.

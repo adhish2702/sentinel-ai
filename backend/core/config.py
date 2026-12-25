@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Literal
 
 import email_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -38,6 +39,21 @@ class BackendSettings(BaseSettings):
     login_window_seconds: int = 300
     registrations_per_ip_per_hour: int = 30
     analyst_messages_per_minute: int = 20
+    password_resets_per_account_per_hour: int = 5
+    password_resets_per_ip_per_hour: int = 30
+
+    # Where people open the app. Links in mails start with it; the Host header of a request is never
+    # used, because whoever asks for a reset could choose it.
+    public_url: str = "http://localhost:5173"
+    password_reset_minutes: int = 30
+
+    # Without a host, mails are saved as files instead (see backend.core.mail).
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_security: Literal["starttls", "ssl", "none"] = "starttls"
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""  # default: smtp_username
 
     # Threads that run the plain ``def`` routes, and requests that may use the database at once. Kept
     # below pool_size + max_overflow (20) of the database pool so that nobody queues for a connection.
@@ -57,6 +73,9 @@ def validate_startup_settings() -> None:
             f"SENTINEL_JWT_SECRET must have at least {MIN_SECRET_LENGTH} characters. Generate one with: "
             'python -c "import secrets; print(secrets.token_urlsafe(48))"'
         )
+    backend = get_backend_settings()
+    if backend.smtp_host and not (backend.smtp_from or backend.smtp_username):
+        raise RuntimeError("SENTINEL_SMTP_HOST is set, so SENTINEL_SMTP_FROM needs the sender address")
     allow_reserved_admin_domain(settings.admin_email)
 
 

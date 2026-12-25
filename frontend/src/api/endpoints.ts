@@ -40,6 +40,8 @@ export const api = {
 
   register: (body: T.RegisterIn) => post<T.TokenOut>('/auth/register', body),
   login: (body: T.LoginIn) => post<T.TokenOut>('/auth/login', body),
+  forgotPassword: (body: T.PasswordForgotten) => post<T.ResetLink>('/auth/forgot-password', body),
+  resetPassword: (body: T.PasswordReset) => post<T.TokenOut>('/auth/reset-password', body),
   me: (signal: Signal) => request<T.User>('/auth/me', { signal }),
   updateMe: (body: T.ProfileUpdate) => request<T.User>('/auth/me', { method: 'PATCH', body }),
   /** Answers with a fresh token: changing the password invalidates every earlier one. */

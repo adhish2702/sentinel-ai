@@ -14,6 +14,7 @@ import { Monogram } from '@/components/ui/Stat'
 import { QueryView } from '@/components/ui/States'
 import { useToast } from '@/components/ui/Toast'
 import { fmtDate, fmtInt, fmtNum, sentence } from '@/lib/format'
+import { newPasswordProblems, PASSWORD_HINT } from '@/lib/password'
 import type { SystemStatus, User } from '@/types/api'
 
 export default function SettingsPage() {
@@ -114,15 +115,13 @@ function Display({ user }: { user: User }) {
   )
 }
 
-const MIN_PASSWORD = 10
-
 function Password({ email }: { email: string }) {
   const { replaceToken } = useSession()
   const toast = useToast()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [again, setAgain] = useState('')
-  const [problems, setProblems] = useState<{ next?: string; again?: string }>({})
+  const [problems, setProblems] = useState<ReturnType<typeof newPasswordProblems>>({})
   const change = useMutation({
     mutationFn: api.changePassword,
     onSuccess: (token) => {
@@ -135,10 +134,7 @@ function Password({ email }: { email: string }) {
   })
   function submit(event: FormEvent) {
     event.preventDefault()
-    const found = {
-      next: next.length < MIN_PASSWORD ? `Use at least ${MIN_PASSWORD} characters.` : next === current ? 'Choose a password that differs from the current one.' : undefined,
-      again: next !== again ? 'The two passwords differ.' : undefined,
-    }
+    const found = newPasswordProblems(next, again, current)
     setProblems(found)
     if (!found.next && !found.again) change.mutate({ current_password: current, new_password: next })
   }
@@ -151,7 +147,7 @@ function Password({ email }: { email: string }) {
           label="New password"
           type="password"
           autoComplete="new-password"
-          hint={`At least ${MIN_PASSWORD} characters`}
+          hint={PASSWORD_HINT}
           error={problems.next}
           value={next}
           onChange={(event) => setNext(event.target.value)}

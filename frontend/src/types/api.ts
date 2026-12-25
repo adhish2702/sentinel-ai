@@ -49,6 +49,18 @@ export interface PasswordChange {
   current_password: string
   new_password: string
 }
+export interface PasswordForgotten {
+  email: string
+}
+/** The same for every address: it does not say whether there is an account. */
+export interface ResetLink {
+  sends_email: boolean
+  valid_minutes: number
+}
+export interface PasswordReset {
+  token: string
+  new_password: string
+}
 export interface UserAdminUpdate {
   role?: Role
   is_active?: boolean

@@ -6,8 +6,8 @@
 | `tests/unit/nlp` | 107 | Name recognition, answers, reports, number checks, provider adapters |
 | `tests/unit/mlops` | 52 | Training orchestration, drift, experiments, Docker and Compose files |
 | `tests/unit/cv`, `tests/unit/deep` | 60 | Tracking and distances on drawn clips with known answers, networks, sequences, anomaly scores |
-| `tests/integration` | 151 | API with a real PostgreSQL database: access, uploads, jobs, worker, many requests at once |
-| `frontend/src/**/*.test.ts(x)` | 25 | Routing, error pages, search, notifications, chat, report text, model names, scouting profiles, video positions |
+| `tests/integration` | 160 | API with a real PostgreSQL database: access, password reset, uploads, jobs, worker, many requests at once |
+| `frontend/src/**/*.test.ts(x)` | 30 | Routing, error pages, password reset, search, notifications, chat, report text, model names, scouting profiles, video positions |
 
 ## Run them
 

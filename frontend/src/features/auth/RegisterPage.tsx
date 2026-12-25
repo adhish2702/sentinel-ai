@@ -4,11 +4,11 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { useSession } from '@/app/auth'
 import { api } from '@/api/endpoints'
 import { toApiError } from '@/api/error'
-import { Button } from '@/components/ui/Button'
 import { TextField } from '@/components/ui/Controls'
 import { Problem } from '@/components/ui/Page'
 import { safeNext } from '@/lib/urlState'
 import { AuthLayout } from './AuthLayout'
+import { KickButton } from './KickButton'
 
 export default function RegisterPage() {
   const { token, signIn } = useSession()
@@ -38,7 +38,7 @@ export default function RegisterPage() {
       intro={
         <>
           New accounts are analysts. Already have one?{' '}
-          <Link to={`/sign-in${params.size ? `?${params}` : ''}`} className="link">
+          <Link to={`/sign-in${params.size ? `?${params}` : ''}`} className="link-draw">
             Sign in
           </Link>
         </>
@@ -77,9 +77,7 @@ export default function RegisterPage() {
           error={problem?.fields.password}
         />
         {problem && Object.keys(problem.fields).length === 0 && <Problem>{problem.message}</Problem>}
-        <Button type="submit" variant="primary" className="w-full sm:h-11" busy={register.isPending}>
-          Create account
-        </Button>
+        <KickButton busy={register.isPending}>Create account</KickButton>
       </form>
     </AuthLayout>
   )

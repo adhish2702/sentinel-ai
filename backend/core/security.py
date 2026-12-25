@@ -71,6 +71,21 @@ def token_matches_user(claims: dict, user: User) -> bool:
     return hmac.compare_digest(str(claims["stamp"]), _credential_stamp(user))
 
 
+# ---------------------------------------------------------------------------- password reset ---
+def create_reset_token(user: User) -> str:
+    """Works once: it carries the stamp of the current password, which the reset itself changes."""
+    expires = dt.datetime.now(dt.UTC) + dt.timedelta(minutes=get_backend_settings().password_reset_minutes)
+    claims = {"sub": str(user.id), "exp": expires, "stamp": _credential_stamp(user)}
+    return jwt.encode(claims, _key("reset"), algorithm=ALGORITHM)
+
+
+def decode_reset_token(token: str) -> dict | None:
+    try:
+        return jwt.decode(token, _key("reset"), algorithms=[ALGORITHM], options={"require": ["sub", "exp", "stamp"]})
+    except jwt.InvalidTokenError:
+        return None
+
+
 # ------------------------------------------------------------------------------- media links ---
 @dataclass(frozen=True)
 class MediaClaim:

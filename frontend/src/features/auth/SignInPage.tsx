@@ -5,11 +5,11 @@ import { useSession } from '@/app/auth'
 import { api } from '@/api/endpoints'
 import { toApiError } from '@/api/error'
 import { tokenStore } from '@/api/token'
-import { Button } from '@/components/ui/Button'
 import { TextField } from '@/components/ui/Controls'
 import { Notice, Problem } from '@/components/ui/Page'
 import { safeNext } from '@/lib/urlState'
 import { AuthLayout } from './AuthLayout'
+import { KickButton } from './KickButton'
 
 export default function SignInPage() {
   const { token, signIn } = useSession()
@@ -38,7 +38,7 @@ export default function SignInPage() {
       intro={
         <>
           New here?{' '}
-          <Link to={`/register${params.size ? `?${params}` : ''}`} className="link">
+          <Link to={`/register${params.size ? `?${params}` : ''}`} className="link-draw">
             Create an account
           </Link>
         </>
@@ -59,10 +59,13 @@ export default function SignInPage() {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
+        <p className="text-sm">
+          <Link to="/forgot-password" state={{ email: email.trim() }} className="link-draw">
+            Forgot your password?
+          </Link>
+        </p>
         {problem && <Problem>{problem.message}</Problem>}
-        <Button type="submit" variant="primary" className="w-full sm:h-11" busy={login.isPending}>
-          Sign in
-        </Button>
+        <KickButton busy={login.isPending}>Sign in</KickButton>
       </form>
     </AuthLayout>
   )

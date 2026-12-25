@@ -9,17 +9,37 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from backend.core import mail
 from backend.core.config import get_backend_settings
 from backend.core.errors import Conflict, Forbidden, Invalid, NotFound, Unauthorized
 from backend.core.ratelimit import limiter
-from backend.core.security import create_access_token, hash_password, needs_rehash, verify_password
-from backend.schemas.api import PasswordChange, ProfileUpdate, RegisterIn, TokenOut, UserAdminUpdate, UserOut
+from backend.core.security import (
+    create_access_token,
+    create_reset_token,
+    decode_reset_token,
+    hash_password,
+    needs_rehash,
+    token_matches_user,
+    verify_password,
+)
+from backend.schemas.api import (
+    PasswordChange,
+    PasswordReset,
+    ProfileUpdate,
+    RegisterIn,
+    ResetLinkOut,
+    TokenOut,
+    UserAdminUpdate,
+    UserOut,
+)
 from shared.config import get_settings
+from shared.db import session_scope
 from shared.db.models import User
 
 log = logging.getLogger("sentinel.auth")
 MAX_PREFERENCES_BYTES = 8 * 1024
 BAD_LOGIN = "Incorrect email or password"
+BAD_RESET_LINK = "This link has expired or was already used."
 
 
 def normalise_email(email: str) -> str:
@@ -102,6 +122,53 @@ def change_password(db: Session, user: User, data: PasswordChange) -> TokenOut:
     user.password_hash = hash_password(data.new_password)
     db.commit()
     log.info("password changed", extra={"user_id": user.id})
+    return issue_token(user)
+
+
+def accept_reset_request(email: str, ip: str) -> ResetLinkOut:
+    """Counts unknown addresses too: the limit must not show which ones have an account."""
+    settings = get_backend_settings()
+    ip_key, account_key = f"reset-ip:{ip}", f"reset:{normalise_email(email)}"
+    limiter.check(ip_key, settings.password_resets_per_ip_per_hour, 3600)
+    limiter.check(account_key, settings.password_resets_per_account_per_hour, 3600)
+    limiter.hit(ip_key)
+    limiter.hit(account_key)
+    return ResetLinkOut(sends_email=mail.sends_email(), valid_minutes=settings.password_reset_minutes)
+
+
+def send_reset_link(email: str) -> None:
+    """Runs after the answer, so a failure can only be logged."""
+    settings = get_backend_settings()
+    try:
+        with session_scope() as db:
+            user = db.scalar(select(User).where(User.email == normalise_email(email), User.is_active))
+            if user is None:
+                log.info("password reset asked for an address without an active account")
+                return
+            user_id, to, token = user.id, user.email, create_reset_token(user)
+        # In the fragment, which browsers never send: the token stays out of access logs and referrers.
+        link = f"{settings.public_url.rstrip('/')}/reset-password#token={token}"
+        # The display name stays out: whoever registered the address could have put a message in it.
+        mail.send(to, "Reset your Sentinel AI password", (
+            "Someone asked for a new password for your Sentinel AI account.\n\n"
+            f"Choose it here within {settings.password_reset_minutes} minutes:\n{link}\n\n"
+            "The link works once. If this was not you, ignore this message: your password stays as it is.\n"
+        ))
+    except Exception:
+        log.exception("the password reset message could not be sent")
+        return
+    log.info("password reset link created", extra={"user_id": user_id, "by_email": mail.sends_email()})
+
+
+def reset_password(db: Session, data: PasswordReset) -> TokenOut:
+    claims = decode_reset_token(data.token)
+    # locked, so that two uses of one link at the same moment cannot both succeed
+    user = db.get(User, int(claims["sub"]), with_for_update=True) if claims else None
+    if user is None or not user.is_active or not token_matches_user(claims, user):
+        raise Invalid(BAD_RESET_LINK)
+    user.password_hash = hash_password(data.new_password)
+    db.commit()
+    log.info("password reset", extra={"user_id": user.id})
     return issue_token(user)
 
 
