@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { isFinished, q } from '@/api/queries'
 import { ProgressBar } from '@/components/ui/FileDrop'
 import { Tag } from '@/components/ui/Marks'
+import { Problem } from '@/components/ui/Page'
 import { fmtDuration, fmtShare, fmtStamp } from '@/lib/format'
 import type { Job, JobStatus } from '@/types/api'
 
@@ -14,7 +15,12 @@ const NAME: Record<JobStatus, string> = {
 }
 
 export function JobTag({ status }: { status: JobStatus }) {
-  return <Tag tone={status === 'succeeded' ? 'good' : status === 'failed' ? 'bad' : 'plain'}>{NAME[status]}</Tag>
+  return (
+    <Tag tone={status === 'succeeded' ? 'good' : status === 'failed' ? 'bad' : 'plain'}>
+      {status === 'running' && <span aria-hidden="true" className="size-1.5 animate-pulse rounded-full bg-cyan" />}
+      {NAME[status]}
+    </Tag>
+  )
 }
 
 const seconds = (job: Job<unknown>) =>
@@ -34,14 +40,14 @@ export function JobProgress({ job, log = true }: { job: Job<unknown>; log?: bool
         </span>
       </div>
       {active && (
-        <div className="mt-2 max-w-xl">
+        <div className="mt-4">
           <ProgressBar value={job.progress} label={job.title} />
-          <p role="status" className="mt-1 text-xs text-ink-2">
+          <p role="status" className="mt-1.5 tnum text-xs text-ink-2">
             {job.status === 'queued' ? 'Waiting for the worker' : `${job.stage || 'Working'}, ${fmtShare(job.progress)}`}
           </p>
         </div>
       )}
-      {job.error && <p className="mt-2 max-w-[80ch] border-l-2 border-loss pl-3 text-sm">{job.error}</p>}
+      {job.error && <Problem className="mt-3">{job.error}</Problem>}
       {log && <JobLog id={job.id} active={active} />}
     </div>
   )
@@ -51,9 +57,9 @@ function JobLog({ id, active }: { id: string; active: boolean }) {
   const { data } = useQuery(q.jobLogs(id, active))
   if (!data?.length) return null
   return (
-    <details className="mt-2 text-sm">
+    <details className="mt-3 text-sm">
       <summary className="py-1 text-ink-2">Log</summary>
-      <ol className="mt-1 max-h-60 overflow-y-auto border-l border-line pl-3 text-xs text-ink-2">
+      <ol className="mt-1 max-h-60 overflow-y-auto rounded-md border border-line bg-deck p-3 text-xs text-ink-2">
         {data.map((line) => (
           <li key={line.id} className="flex gap-3 py-0.5">
             <time className="tnum shrink-0 text-ink-3">{new Date(line.created_at).toLocaleTimeString('en-GB')}</time>

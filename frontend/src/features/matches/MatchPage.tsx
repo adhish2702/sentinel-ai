@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api } from '@/api/endpoints'
 import { q } from '@/api/queries'
+import { Icon } from '@/app/icons'
 import { PairedBars, type Pair } from '@/components/charts/PairedBars'
 import { AveragePositionsMap, PassNetworkMap } from '@/components/pitch/PassMap'
 import { ShotLegend, ShotMap } from '@/components/pitch/ShotMap'
@@ -11,8 +12,10 @@ import { Button, ButtonLink } from '@/components/ui/Button'
 import { Segmented } from '@/components/ui/Controls'
 import { Page, Section } from '@/components/ui/Page'
 import { Empty, ErrorNote, QueryView, Skeleton } from '@/components/ui/States'
+import { askLink } from '@/features/analyst/ask'
 import { ReportPanel } from '@/features/reports/ReportPanel'
 import { fmtDate, fmtInt, fmtNum, fmtPct, fmtSeason } from '@/lib/format'
+import { useRemember } from '@/lib/recent'
 import { useUrlState } from '@/lib/urlState'
 import type { MatchDetail, TeamMatchStats } from '@/types/api'
 import { PlayerTable } from './PlayerTable'
@@ -26,7 +29,7 @@ export default function MatchPage() {
   const query = useQuery({ ...q.match(id), enabled: Number.isInteger(id) })
   const name = query.data ? `${query.data.home_team.name} v ${query.data.away_team.name}` : 'Match'
   return (
-    <Page title={name} heading={false}>
+    <Page title={name} heading={false} back={{ to: '/matches', label: 'Match Intelligence' }}>
       <QueryView query={query} what="this match" skeleton={<MatchSkeleton />}>
         {(match) => <MatchView key={match.id} match={match} />}
       </QueryView>
@@ -35,11 +38,53 @@ export default function MatchPage() {
 }
 
 function MatchView({ match }: { match: MatchDetail }) {
+  const title = `${match.home_team.name} ${match.home_goals}–${match.away_goals} ${match.away_team.name}`
+  useRemember({ kind: 'match', to: `/matches/${match.id}`, title, note: `Match, ${match.competition.name} ${fmtSeason(match.season)}` })
   return (
     <>
       <Scoreboard match={match} />
       {match.has_events ? <EventAnalysis match={match} /> : <ResultOnly match={match} />}
     </>
+  )
+}
+
+/** Scorers by side. Own goals are not shots, so they are counted from the score and named as such. */
+function Scorers({ match, side }: { match: MatchDetail; side: 'home' | 'away' }) {
+  const team = side === 'home' ? match.home_team : match.away_team
+  const goals = side === 'home' ? match.home_goals : match.away_goals
+  const byPlayer = new Map<string, number[]>()
+  const scored = match.shots.filter((shot) => shot.is_goal && shot.period <= 4 && shot.team_id === team.id)
+  for (const shot of scored) byPlayer.set(shot.player_name, [...(byPlayer.get(shot.player_name) ?? []), shot.minute])
+  const own = goals - scored.length
+  if (!match.has_events || goals === 0) return null
+  return (
+    <ul className="mt-3 space-y-0.5 text-sm text-ink-2">
+      {[...byPlayer].map(([name, minutes]) => (
+        <li key={name}>
+          {name} <span className="tnum text-ink-3">{minutes.map((minute) => `${minute}'`).join(', ')}</span>
+        </li>
+      ))}
+      {own > 0 && <li>{own === 1 ? 'Own goal' : `${own} own goals`}</li>}
+    </ul>
+  )
+}
+
+/** One measure as a split between the two teams. */
+function Split({ label, home, away, format }: { label: string; home: number | null; away: number | null; format: (value: number) => string }) {
+  if (home === null || away === null || home + away === 0) return null
+  const share = (home / (home + away)) * 100
+  return (
+    <div>
+      <p className="flex items-baseline justify-between gap-3 text-sm">
+        <span className="tnum font-semibold">{format(home)}</span>
+        <span className="text-xs text-ink-2">{label}</span>
+        <span className="tnum font-semibold">{format(away)}</span>
+      </p>
+      <div aria-hidden="true" className="mt-1.5 flex h-2 gap-[3px]">
+        <span className="rounded-l-full bg-home transition-[width] duration-500" style={{ width: `${share}%` }} />
+        <span className="flex-1 rounded-r-full bg-away" />
+      </div>
+    </div>
   )
 }
 
@@ -51,50 +96,62 @@ function Scoreboard({ match }: { match: MatchDetail }) {
       <div className={side === 'home' ? 'min-w-0 text-right' : 'min-w-0'}>
         <Link
           to={`/teams/${ref.id}?season=${encodeURIComponent(match.season)}`}
-          className="display text-[clamp(1.05rem,3.4vw,2.375rem)] leading-tight text-balance hover:underline hover:decoration-flag hover:decoration-2 hover:underline-offset-4"
+          className="display text-[clamp(1.05rem,3.2vw,2.25rem)] leading-tight text-balance underline decoration-transparent decoration-2 underline-offset-4 transition-colors hover:decoration-accent"
         >
           {ref.name}
         </Link>
-        <p className="mt-1 text-sm text-ink-2">
+        <p className="mt-1.5 text-sm text-ink-2">
           <span
             aria-hidden="true"
-            className="mr-1.5 inline-block size-2 rounded-[1px]"
+            className="mr-2 inline-block size-2.5 rounded-[3px]"
             style={{ background: side === 'home' ? 'var(--color-home)' : 'var(--color-away)' }}
           />
           {side === 'home' ? 'Home' : 'Away'}
           {stats.formation && <span className="tnum">, {stats.formation}</span>}
         </p>
+        <Scorers match={match} side={side} />
       </div>
     )
   }
   return (
-    <header className="mb-8 border-b border-line pb-6">
+    <header className="relative mb-4 overflow-hidden panel px-4 py-6 sm:px-8 sm:py-8">
+      {/* Each half of the board is lit in the colour of the side that defends it. */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0"
+        style={{
+          background:
+            'radial-gradient(34rem 16rem at 0% 0%, color-mix(in oklab, var(--color-home) 16%, transparent), transparent), radial-gradient(34rem 16rem at 100% 0%, color-mix(in oklab, var(--color-away) 16%, transparent), transparent)',
+        }}
+      />
       <h1 className="sr-only">
         {match.home_team.name} {match.home_goals}, {match.away_team.name} {match.away_goals}
       </h1>
-      <p className="mb-5 text-center text-sm text-ink-2">
-        <Link to={`/matches?league=${match.competition.id}&season=${encodeURIComponent(match.season)}`} className="link">
-          {match.competition.name} {fmtSeason(match.season)}
-        </Link>
-        , {fmtDate(match.date)}
-        {match.stadium && `, ${match.stadium}`}
-        {match.referee && <span className="hidden sm:inline">. Referee {match.referee}</span>}
-      </p>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 sm:gap-8">
-        {team('home')}
-        <div aria-hidden="true" className="text-center">
-          <p className="display flex items-center gap-2 text-[clamp(2.5rem,8vw,4.75rem)] leading-none">
+      <div className="relative">
+        <p className="mb-6 text-center text-sm text-ink-2">
+          <Link to={`/matches?league=${match.competition.id}&season=${encodeURIComponent(match.season)}`} className="link">
+            {match.competition.name} {fmtSeason(match.season)}
+          </Link>
+          , {fmtDate(match.date)}
+          {match.stadium && `, ${match.stadium.trim()}`}
+          {match.referee && <span className="hidden sm:inline">. Referee {match.referee}</span>}
+        </p>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-4 sm:gap-10">
+          {team('home')}
+          <p aria-hidden="true" className="flex items-center gap-2.5 display text-[clamp(2.5rem,8vw,5rem)] leading-none tnum">
             {match.home_goals}
-            <span className="h-[0.7em] w-[3px] rounded-full bg-flag" />
+            <span className="h-[0.7em] w-[3px] rounded-full bg-accent" />
             {match.away_goals}
           </p>
-          {match.home_xg !== null && match.away_xg !== null && (
-            <p className="tnum mt-2 text-sm text-ink-2">
-              {fmtNum(match.home_xg)} xG {fmtNum(match.away_xg)}
-            </p>
-          )}
+          {team('away')}
         </div>
-        {team('away')}
+        {match.has_events && (
+          <div className="mx-auto mt-7 grid max-w-4xl gap-x-10 gap-y-4 sm:grid-cols-3">
+            <Split label="Possession" home={match.home.possession} away={match.away.possession} format={(value) => fmtPct(value, 0)} />
+            <Split label="Expected goals" home={match.home_xg} away={match.away_xg} format={(value) => fmtNum(value)} />
+            <Split label="Shots" home={match.home.shots} away={match.away.shots} format={(value) => fmtInt(value)} />
+          </div>
+        )}
       </div>
     </header>
   )
@@ -116,34 +173,34 @@ function EventAnalysis({ match }: { match: MatchDetail }) {
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Segmented<Layer>
-          label="What to draw on the pitch"
-          value={layer}
-          onChange={(value) => url.set({ view: value === 'shots' ? null : value })}
-          options={[
-            { value: 'shots', label: 'Shots' },
-            { value: 'network', label: 'Pass network' },
-            { value: 'positions', label: 'Average positions' },
-            { value: 'touches', label: 'Touches' },
-          ]}
-        />
-        {layer !== 'positions' && (
-          <Segmented<Side>
-            label="Team on the pitch"
-            value={side}
-            onChange={(value) => url.set({ side: value === 'both' ? null : value })}
-            options={[
-              ...(singleOnly ? [] : [{ value: 'both' as const, label: 'Both' }]),
-              { value: 'home', label: names.home },
-              { value: 'away', label: names.away },
-            ]}
-          />
-        )}
-      </div>
-
-      <div className="grid gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,1.75fr)_minmax(19rem,1fr)]">
-        <div className="min-w-0">
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.8fr)_minmax(19rem,1fr)]">
+        <div className="min-w-0 space-y-4">
+          <section aria-label="On the pitch" className="panel p-4 sm:p-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <Segmented<Layer>
+                label="What to draw on the pitch"
+                value={layer}
+                onChange={(value) => url.set({ view: value === 'shots' ? null : value })}
+                options={[
+                  { value: 'shots', label: 'Shots' },
+                  { value: 'network', label: 'Pass network' },
+                  { value: 'positions', label: 'Average positions' },
+                  { value: 'touches', label: 'Touches' },
+                ]}
+              />
+              {layer !== 'positions' && (
+                <Segmented<Side>
+                  label="Team on the pitch"
+                  value={side}
+                  onChange={(value) => url.set({ side: value === 'both' ? null : value })}
+                  options={[
+                    ...(singleOnly ? [] : [{ value: 'both' as const, label: 'Both' }]),
+                    { value: 'home', label: names.home },
+                    { value: 'away', label: names.away },
+                  ]}
+                />
+              )}
+            </div>
           {layer === 'shots' && (
             <>
               <ShotMap
@@ -210,38 +267,43 @@ function EventAnalysis({ match }: { match: MatchDetail }) {
             ) : (
               <Empty title="No touch data for this team" />
             ))}
-          <Section title="xG through the match" className="mt-8">
+          </section>
+          <Section title="Match timeline" note="Expected goals add up shot by shot. The higher line had the better chances.">
             <XgTimeline match={match} activeId={activeShot} onActive={setActiveShot} />
           </Section>
         </div>
 
-        <div className="min-w-0">
+        <div className="min-w-0 space-y-4">
           <Section title="Team statistics">
             <TeamStats home={match.home} away={match.away} />
           </Section>
-          <div className="mt-8 border-t border-line pt-5">
-            <h2>Match summary</h2>
-            <p className="mt-1 mb-3 text-sm text-ink-2">
-              A short written account built from the numbers on this page, with sources.
-            </p>
-            <Button variant="primary" busy={summary.isPending} onClick={() => summary.mutate()}>
-              {summary.isPending ? 'Writing the summary' : summary.data ? 'Write it again' : 'Write a summary'}
-            </Button>
-          </div>
+          <Section title="Match summary" note="A short written account built from the numbers on this page, with sources.">
+            <div className="flex flex-wrap gap-2">
+              <Button variant="primary" busy={summary.isPending} onClick={() => summary.mutate()}>
+                {summary.isPending ? 'Writing the summary' : summary.data ? 'Write it again' : 'Write a summary'}
+              </Button>
+              <ButtonLink to={askLink(`What happened in ${match.home_team.name} v ${match.away_team.name} on ${fmtDate(match.date)}?`)}>
+                <Icon name="analyst" className="size-4" />
+                Ask the analyst
+              </ButtonLink>
+            </div>
+          </Section>
         </div>
       </div>
 
       {(summary.data || summary.isError) && (
-        <div className="mt-8" aria-live="polite">
+        <div className="mt-4" aria-live="polite">
           {summary.data ? (
-            <ReportPanel report={summary.data} />
+            <section className="panel animate-page p-4 sm:p-6" aria-label="Match summary text">
+              <ReportPanel report={summary.data} />
+            </section>
           ) : (
             <ErrorNote error={summary.error} what="the summary" onRetry={() => summary.mutate()} />
           )}
         </div>
       )}
 
-      <div className="mt-12">
+      <div className="mt-4">
         <PlayerTable match={match} />
       </div>
     </>
@@ -289,20 +351,21 @@ function TeamStats({ home, away }: { home: TeamMatchStats; away: TeamMatchStats 
 
 function ResultOnly({ match }: { match: MatchDetail }) {
   return (
-    <Empty
-      title="Only the result is held for this match"
-      action={
-        <div className="flex flex-wrap gap-2">
-          <ButtonLink to={`/predict?home=${match.home_team.id}&away=${match.away_team.id}`}>Predict this fixture</ButtonLink>
-          <ButtonLink to={`/matches?team=${match.home_team.id}&season=2015/2016&events=1`}>
-            Matches with event data
-          </ButtonLink>
-        </div>
-      }
-    >
-      Shots, passes and touches come from the StatsBomb open release, which covers 2015/16 in the Premier League, La Liga,
-      Serie A and Ligue 1. There is no such data for {match.competition.name} {fmtSeason(match.season)}.
-    </Empty>
+    <section aria-label="Match data" className="panel p-4">
+      <Empty
+        icon="matches"
+        title="Only the result is held for this match"
+        action={
+          <div className="flex flex-wrap justify-center gap-2">
+            <ButtonLink to={`/predict?home=${match.home_team.id}&away=${match.away_team.id}`}>Predict this fixture</ButtonLink>
+            <ButtonLink to={`/matches?team=${match.home_team.id}&season=2015/2016&events=1`}>Matches with event data</ButtonLink>
+          </div>
+        }
+      >
+        Shots, passes and touches come from the StatsBomb open release, which covers 2015/16 in the Premier League, La Liga, Serie A and Ligue 1.
+        There is no such data for {match.competition.name} {fmtSeason(match.season)}.
+      </Empty>
+    </section>
   )
 }
 
@@ -310,7 +373,7 @@ function MatchSkeleton() {
   return (
     <div role="status">
       <span className="sr-only">Loading the match</span>
-      <div className="mb-8 flex flex-col items-center gap-5 border-b border-line pb-6">
+      <div className="mb-4 flex flex-col items-center gap-6 panel px-6 py-8">
         <Skeleton className="h-4 w-64 max-w-full" />
         <div className="flex w-full items-center justify-center gap-8">
           <Skeleton className="h-10 w-1/4" />
@@ -318,9 +381,9 @@ function MatchSkeleton() {
           <Skeleton className="h-10 w-1/4" />
         </div>
       </div>
-      <div className="grid gap-10 xl:grid-cols-[minmax(0,1.75fr)_minmax(19rem,1fr)]">
-        <Skeleton className="aspect-[125/85] w-full" />
-        <div className="space-y-4">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.8fr)_minmax(19rem,1fr)]">
+        <Skeleton className="aspect-[125/85] w-full rounded-lg" />
+        <div className="space-y-4 panel p-5">
           {Array.from({ length: 10 }, (_, index) => (
             <Skeleton key={index} className="h-7 w-full" />
           ))}

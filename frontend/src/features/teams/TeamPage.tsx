@@ -6,6 +6,7 @@ import { Select } from '@/components/ui/Controls'
 import { DataTable, type Column } from '@/components/ui/DataTable'
 import { FormStrip, PositionMark, ScoreMeter } from '@/components/ui/Marks'
 import { Notice, Page, Section } from '@/components/ui/Page'
+import { Stat } from '@/components/ui/Stat'
 import { Empty, ErrorNote, Skeleton, SkeletonRows } from '@/components/ui/States'
 import { NO_SCORE, Value } from '@/components/ui/Value'
 import { MatchLine } from '@/features/matches/MatchLine'
@@ -60,6 +61,7 @@ function TeamView({ data, dimmed, onSeason }: { data: TeamDetail; dimmed: boolea
   return (
     <Page
       title={team.name}
+      back={{ to: `/matches?team=${team.id}`, label: 'Match Intelligence' }}
       intro={
         <>
           {competition.name}, {fmtSeason(season)}: {ordinal(standing.position)} with {standing.points} points from {standing.played}{' '}
@@ -82,46 +84,51 @@ function TeamView({ data, dimmed, onSeason }: { data: TeamDetail; dimmed: boolea
       }
     >
       <div className={dimmed ? 'opacity-55 transition-opacity' : 'transition-opacity'} aria-busy={dimmed}>
-        <div className="grid gap-x-10 gap-y-10 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-          <Section title="Results">
-            <RecordTable data={data} />
-            <p className="mt-3 flex items-center gap-3 text-sm text-ink-2">
-              Last five <FormStrip form={standing.form} />
-            </p>
-          </Section>
+        <dl className="mb-4 grid grid-cols-2 gap-x-6 gap-y-5 panel p-4 sm:grid-cols-3 sm:p-5 lg:grid-cols-6">
+          <Stat big label="League position" value={ordinal(standing.position)} />
+          <Stat big label="Points" value={fmtInt(standing.points)} />
+          <Stat big label="Won" value={standing.played ? fmtPct((100 * standing.won) / standing.played, 0) : '–'} />
+          <Stat big label="Goals scored" value={fmtInt(standing.goals_for)} />
+          <Stat big label="Goals conceded" value={fmtInt(standing.goals_against)} />
+          <div className="flex flex-col justify-between gap-2">
+            <dt className="order-last text-xs text-ink-2">Last five, oldest first</dt>
+            <dd className="flex h-10 items-center">
+              <FormStrip form={standing.form} />
+            </dd>
+          </div>
+        </dl>
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+          <div className="grid content-start gap-4">
+            <Section title="Results">
+              <RecordTable data={data} />
+            </Section>
+            <Section title="Per match" note={hasEvents ? `Averages of ${team.name} in league matches this season, from event data.` : undefined}>
+              {hasEvents ? (
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
+                  {AVERAGES.map(({ key, label, digits, unit }) => (
+                    <Stat key={key} label={label} value={`${fmtNum(data.averages[key], digits)}${unit ?? ''}`} />
+                  ))}
+                </dl>
+              ) : (
+                <Notice>
+                  <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    Shots, expected goals and possession exist for 2015/16 only{competition.has_event_data ? '.' : ', and not for this league.'}
+                    {competition.has_event_data && eventSeason && (
+                      <Button size="sm" onClick={() => onSeason(eventSeason)}>
+                        Go to {fmtSeason(eventSeason)}
+                      </Button>
+                    )}
+                  </span>
+                </Notice>
+              )}
+            </Section>
+          </div>
           <Section title="Strength over time" note="Elo rating after every league match since 2010/11. The dashed line at 1,500 is the league average.">
             <EloChart points={data.elo_history} team={team.name} />
           </Section>
         </div>
 
-        <Section title="Per match" className="mt-12" note={hasEvents ? `Averages of ${team.name} in league matches this season, from event data.` : undefined}>
-          {hasEvents ? (
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4 xl:grid-cols-7">
-              {AVERAGES.map(({ key, label, digits, unit }) => (
-                <div key={key} className="flex flex-col">
-                  <dt className="text-xs text-ink-2">{label}</dt>
-                  <dd className="order-first text-2xl font-semibold tracking-tight">
-                    {fmtNum(data.averages[key], digits)}
-                    {unit}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          ) : (
-            <Notice>
-              <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                Shots, expected goals and possession exist for 2015/16 only{competition.has_event_data ? '.' : ', and not for this league.'}
-                {competition.has_event_data && eventSeason && (
-                  <Button size="sm" onClick={() => onSeason(eventSeason)}>
-                    Go to {fmtSeason(eventSeason)}
-                  </Button>
-                )}
-              </span>
-            </Notice>
-          )}
-        </Section>
-
-        <div className="mt-12 grid gap-x-10 gap-y-10 xl:grid-cols-2">
+        <div className="mt-4 grid items-start gap-4 xl:grid-cols-2">
           <Section
             title="Latest matches"
             actions={

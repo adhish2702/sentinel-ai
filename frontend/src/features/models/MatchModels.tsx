@@ -6,10 +6,12 @@ import { AXIS, CURSOR, GRID, TooltipBox } from '@/components/charts/theme'
 import { Segmented, Select } from '@/components/ui/Controls'
 import { DataTable, type Column } from '@/components/ui/DataTable'
 import { Tag } from '@/components/ui/Marks'
-import { Section } from '@/components/ui/Page'
+import { Points, Section } from '@/components/ui/Page'
+import { Dial, Stat } from '@/components/ui/Stat'
 import { QueryView, SkeletonRows } from '@/components/ui/States'
 import { fmtInt, fmtNum, fmtShare, fmtStamp } from '@/lib/format'
 import { useUrlState } from '@/lib/urlState'
+import { useSeriesMotion } from '@/lib/useMotion'
 import type { CalibrationPoint, ModelComparison, ModelMetrics, Outcome } from '@/types/api'
 
 const short = (label: string) => label.replace(/ \(.*\)$/, '')
@@ -77,7 +79,7 @@ function Comparison({ data }: { data: ModelComparison }) {
       sort: (row) => row.name,
       cell: (row) => (
         <span className={row.baseline ? 'text-ink-2' : 'font-semibold'}>
-          {row.name} {row.active && <Tag tone="good">In use</Tag>} {row.baseline && <span className="text-xs text-ink-3">yardstick</span>}
+          {row.name} {row.active && <Tag tone="good">In use</Tag>} {row.baseline && <span className="text-xs text-ink-3">baseline</span>}
         </span>
       ),
     },
@@ -88,27 +90,48 @@ function Comparison({ data }: { data: ModelComparison }) {
     { key: 'f1', header: 'F1', title: 'Macro F1', align: 'right', sort: (row) => row.f1, cell: (row) => fmtNum(row.f1, 3) },
     { key: 'ece', header: 'Calibration error', title: 'Expected calibration error, lower is better', align: 'right', sort: (row) => row.ece, cell: (row) => fmtShare(row.ece, 1) },
   ]
+  const best = data.models.find((item) => item.is_active)
+  // The class prior always names the most common result.
+  const simple = data.baselines.find((item) => item.name === 'Class prior')
   return (
-    <div className="space-y-12">
+    <div className="space-y-4">
+      {best && (
+        <section aria-label="Model in use" className="panel p-4 sm:p-6">
+          <div className="grid items-center gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+            <div className="flex items-center gap-5">
+              <Dial value={best.accuracy} label={`Right result in ${fmtShare(best.accuracy, 1)} of the test matches`} text={fmtShare(best.accuracy)} />
+              <div className="min-w-0">
+                <h2>{short(best.label)}</h2>
+                <p className="mt-1 text-sm text-ink-2">
+                  In use for every prediction. Named the right result in {fmtShare(best.accuracy, 1)} of the test matches
+                  {simple && `, against ${fmtShare(simple.accuracy, 1)} for always naming the most common one`}.
+                </p>
+              </div>
+            </div>
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4 lg:border-l lg:border-line lg:pl-10">
+              <Stat label="Log loss" value={fmtNum(best.log_loss, 3)} note="Lower is better" />
+              <Stat label="Brier score" value={fmtNum(best.brier, 3)} note="Lower is better" />
+              <Stat label="Calibration error" value={fmtShare(best.ece, 1)} note="Lower is better" />
+              <Stat label="Test matches" value={fmtInt(data.test_rows)} note={short(data.test_period)} />
+            </dl>
+          </div>
+        </section>
+      )}
       <Section title="Which model is best?" note={`${fmtInt(data.test_rows)} test matches, ${data.test_period}. Trained on ${fmtInt(data.train_rows)} earlier matches.`}>
         <DataTable caption="Models compared on the test seasons" columns={columns} rows={rows} rowKey={(row) => row.key} initialSort={{ key: 'log_loss', order: 'asc' }} />
-        <ul className="mt-5 max-w-[84ch] list-disc space-y-1.5 pl-5 text-sm text-ink-2">
-          {data.notes.map((note) => (
-            <li key={note}>{note}</li>
-          ))}
-        </ul>
+        <Points className="mt-5" lines={data.notes} />
       </Section>
 
       {model && (
         <div>
           <Select
             label="Look closer at"
-            className="mb-6 max-w-xs"
+            className="mt-8 mb-4 max-w-xs"
             value={model.algorithm}
             onChange={(value) => url.set({ model: value })}
             options={data.models.map((item) => ({ value: item.algorithm, label: short(item.label) }))}
           />
-          <div className="grid gap-x-10 gap-y-12 xl:grid-cols-2">
+          <div className="grid gap-4 xl:grid-cols-2">
             <Calibration model={model} />
             <Confusion model={model} />
           </div>
@@ -125,6 +148,7 @@ const LINE: Record<string, string> = { home: 'var(--color-home)', draw: 'var(--c
 
 function Calibration({ model }: { model: ModelMetrics }) {
   const url = useUrlState()
+  const motion = useSeriesMotion()
   const outcome = OUTCOMES.find((item) => item.value === url.text('outcome')) ?? OUTCOMES[0]!
   const points = model.calibration.find((item) => item.class === outcome.value)?.points ?? []
   const top = Math.min(1, Math.ceil(Math.max(0.4, ...points.flatMap((point) => [point.predicted, point.observed])) * 10) / 10)
@@ -171,7 +195,7 @@ function Calibration({ model }: { model: ModelMetrics }) {
                   ) : null
                 }}
               />
-              <Line dataKey="observed" stroke={LINE[outcome.value]} strokeWidth={2} dot={{ r: 4, fill: LINE[outcome.value], stroke: 'var(--color-night)', strokeWidth: 2 }} isAnimationActive={false} />
+              <Line dataKey="observed" stroke={LINE[outcome.value]} strokeWidth={2} dot={{ r: 4, fill: LINE[outcome.value], stroke: 'var(--color-sheet)', strokeWidth: 2 }} {...motion} />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -185,7 +209,7 @@ function Confusion({ model }: { model: ModelMetrics }) {
   const rows = model.confusion_matrix
   return (
     <Section title="Which results does it get right?" note="Each row is what happened. The columns show which result the model thought most likely.">
-      <table className="w-full table-fixed border-separate border-spacing-0.5 text-sm">
+      <table className="w-full table-fixed border-separate border-spacing-1 text-sm">
         <caption className="sr-only">Confusion matrix of {short(model.label)}</caption>
         <thead>
           <tr className="text-ink-2">
@@ -211,8 +235,8 @@ function Confusion({ model }: { model: ModelMetrics }) {
                 {row.map((value, column) => {
                   const share = value / total
                   return (
-                    <td key={column} className="relative h-16 bg-sheet text-center">
-                      <span aria-hidden="true" className="absolute inset-0 bg-ink-2" style={{ opacity: share * 0.55 }} />
+                    <td key={column} className="relative h-16 overflow-hidden rounded-sm bg-deck text-center">
+                      <span aria-hidden="true" className="absolute inset-0 bg-cyan" style={{ opacity: share * 0.5 }} />
                       <span className="relative">
                         <span className={column === index ? 'block font-semibold' : 'block'}>{fmtShare(share)}</span>
                         <span className="tnum block text-xs text-ink-2">{fmtInt(value)}</span>

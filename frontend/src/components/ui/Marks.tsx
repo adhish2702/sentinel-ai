@@ -45,7 +45,7 @@ export function FormStrip({ form, className }: { form: ResultLetter[]; className
         <span key={index} aria-hidden="true" title={RESULT_NAME[letter]} className="relative w-1.5">
           <span
             className={cx(
-              'absolute inset-x-0 h-2 rounded-[1px]',
+              'absolute inset-x-0 h-2 rounded-[1.5px]',
               letter === 'W' && 'top-0 bg-gain',
               letter === 'D' && 'top-1 bg-draw',
               letter === 'L' && 'bottom-0 bg-loss',
@@ -62,10 +62,10 @@ export function ResultLetterMark({ result }: { result: ResultLetter }) {
     <span
       title={RESULT_NAME[result]}
       className={cx(
-        'inline-block w-5 rounded-sm text-center text-xs leading-5 font-bold text-night',
-        result === 'W' && 'bg-gain',
-        result === 'D' && 'bg-draw',
-        result === 'L' && 'bg-loss',
+        'inline-block w-5 shrink-0 rounded-sm text-center text-xs leading-5 font-bold',
+        result === 'W' && 'bg-gain text-night',
+        result === 'D' && 'bg-draw text-ink',
+        result === 'L' && 'bg-loss text-night',
       )}
     >
       {result}
@@ -73,13 +73,13 @@ export function ResultLetterMark({ result }: { result: ResultLetter }) {
   )
 }
 
-export function Tag({ children, tone = 'plain', title }: { children: React.ReactNode; tone?: 'plain' | 'flag' | 'good' | 'bad'; title?: string }) {
+export function Tag({ children, tone = 'plain', title }: { children: React.ReactNode; tone?: 'plain' | 'warn' | 'good' | 'bad'; title?: string }) {
   return (
     <span
       title={title}
       className={cx(
-        'inline-flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 text-xs font-medium whitespace-nowrap',
-        tone === 'flag' ? 'bg-flag text-night' : 'bg-raise text-ink-2',
+        'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap',
+        tone === 'warn' ? 'border-warn/45 bg-warn/10 text-warn' : 'border-line bg-raise text-ink-2',
       )}
     >
       {(tone === 'good' || tone === 'bad') && (
@@ -97,7 +97,7 @@ export function ScoreMeter({ value, max = 100, digits = 0 }: { value: number; ma
       <span className="tnum text-right leading-4 font-semibold">{value.toFixed(digits)}</span>
       <span aria-hidden="true" className="h-[3px] rounded-full bg-line">
         <span
-          className="block h-full rounded-full bg-ink-2"
+          className={cx('block h-full rounded-full', value / max >= 0.75 ? 'bg-accent' : 'bg-ink-2')}
           style={{ width: `${Math.min(100, Math.max(0, (value / max) * 100))}%` }}
         />
       </span>

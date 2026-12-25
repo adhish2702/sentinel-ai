@@ -9,7 +9,8 @@ import { Button } from '@/components/ui/Button'
 import { Checkbox, Segmented, Select, TextField } from '@/components/ui/Controls'
 import { DataTable, type Column } from '@/components/ui/DataTable'
 import { Tag } from '@/components/ui/Marks'
-import { Page, Section } from '@/components/ui/Page'
+import { Page, Problem, Section } from '@/components/ui/Page'
+import { Monogram } from '@/components/ui/Stat'
 import { QueryView } from '@/components/ui/States'
 import { useToast } from '@/components/ui/Toast'
 import { fmtDate, fmtInt, fmtNum, sentence } from '@/lib/format'
@@ -18,14 +19,12 @@ import type { SystemStatus, User } from '@/types/api'
 export default function SettingsPage() {
   const { user, isAdmin } = useSession()
   return (
-    <Page title="Settings">
+    <Page title="Settings" intro="Your account, how the app looks and what is running behind it.">
       {user && (
-        <div className="space-y-12">
-          <div className="grid gap-x-10 gap-y-12 lg:grid-cols-2">
-            <div className="space-y-12">
-              <Profile user={user} />
-              <Display user={user} />
-            </div>
+        <div className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 sm:max-xl:*:last:col-span-2">
+            <Profile user={user} />
+            <Display user={user} />
             <Password email={user.email} />
           </div>
           <System />
@@ -48,14 +47,7 @@ function useSaveProfile(done: string) {
   })
 }
 
-function Problem({ error }: { error: unknown }) {
-  if (!error) return null
-  return (
-    <p role="alert" className="border-l-2 border-loss pl-3 text-sm">
-      {toApiError(error).message}
-    </p>
-  )
-}
+const Failed = ({ error }: { error: unknown }) => (error ? <Problem>{toApiError(error).message}</Problem> : null)
 
 function Profile({ user }: { user: User }) {
   const [name, setName] = useState(user.display_name)
@@ -66,10 +58,19 @@ function Profile({ user }: { user: User }) {
     if (clean) save.mutate({ display_name: clean })
   }
   return (
-    <Section title="Profile" note={`${user.email}, ${user.role === 'admin' ? 'administrator' : 'analyst'}`}>
+    <Section title="Profile">
+      <div className="mb-5 flex items-center gap-3.5">
+        <Monogram name={user.display_name} className="size-12 text-base" />
+        <div className="min-w-0">
+          <p className="truncate font-semibold">{user.display_name}</p>
+          <p className="truncate text-sm text-ink-2">
+            {user.email}, {user.role === 'admin' ? 'administrator' : 'analyst'}
+          </p>
+        </div>
+      </div>
       <form onSubmit={submit} className="max-w-sm space-y-4">
         <TextField label="Display name" value={name} onChange={(event) => setName(event.target.value)} maxLength={80} autoComplete="name" required />
-        <Problem error={save.error} />
+        <Failed error={save.error} />
         <Button type="submit" busy={save.isPending} disabled={!clean || clean === user.display_name}>
           Save name
         </Button>
@@ -107,7 +108,7 @@ function Display({ user }: { user: User }) {
           />
         </div>
         <Checkbox label="Turn off animations" checked={current.reduced_motion} disabled={save.isPending} onChange={(value) => set({ reduced_motion: value })} />
-        <Problem error={save.error} />
+        <Failed error={save.error} />
       </div>
     </Section>
   )
@@ -156,7 +157,7 @@ function Password({ email }: { email: string }) {
           onChange={(event) => setNext(event.target.value)}
         />
         <TextField label="New password again" type="password" autoComplete="new-password" error={problems.again} value={again} onChange={(event) => setAgain(event.target.value)} />
-        <Problem error={change.error} />
+        <Failed error={change.error} />
         <Button type="submit" busy={change.isPending} disabled={!current || !next || !again}>
           Change password
         </Button>
@@ -165,7 +166,7 @@ function Password({ email }: { email: string }) {
   )
 }
 
-const STATUS = { ok: { tone: 'good', label: 'Working' }, degraded: { tone: 'flag', label: 'Limited' }, down: { tone: 'bad', label: 'Down' } } as const
+const STATUS = { ok: { tone: 'good', label: 'Working' }, degraded: { tone: 'warn', label: 'Limited' }, down: { tone: 'bad', label: 'Down' } } as const
 
 function System() {
   const status = useQuery({ ...q.systemStatus(), refetchInterval: 30_000 })
@@ -182,17 +183,17 @@ function SystemReport({ data }: { data: SystemStatus }) {
   const { hardware } = data
   const text = (key: string) => (typeof hardware[key] === 'string' || typeof hardware[key] === 'number' ? hardware[key] : null)
   return (
-    <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+    <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
       <ul className="text-sm">
         {data.components.map((component) => (
-          <li key={component.name} className="grid grid-cols-[7.5rem_minmax(0,1fr)_auto] items-center gap-4 border-b border-line py-2">
+          <li key={component.name} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-b border-line py-2.5 last:border-0 sm:grid-cols-[7.5rem_minmax(0,1fr)_auto]">
             <span className="font-semibold">{component.name}</span>
-            <span className="min-w-0 text-ink-2">{component.detail}</span>
+            <span className="min-w-0 text-ink-2 max-sm:order-last max-sm:col-span-2">{component.detail}</span>
             <Tag tone={STATUS[component.status].tone}>{STATUS[component.status].label}</Tag>
           </li>
         ))}
       </ul>
-      <dl className="grid grid-cols-[8rem_minmax(0,1fr)] content-start gap-y-2 text-sm">
+      <dl className="grid grid-cols-[8rem_minmax(0,1fr)] content-start gap-y-2.5 text-sm lg:border-l lg:border-line lg:pl-10">
         {text('cpu') && <Row label="Processor">{text('cpu')}</Row>}
         {typeof hardware.ram_gb === 'number' && <Row label="Memory">{fmtNum(hardware.ram_gb, 0)} GB</Row>}
         <Row label="Graphics">{hardware.cuda ? text('gpu') : 'No GPU in use'}</Row>
@@ -276,7 +277,7 @@ function Users({ me }: { me: number }) {
   ]
   return (
     <Section title="People" note="Analysts can use every page. Administrators can also train models, add data and manage people.">
-      <Problem error={update.error} />
+      <Failed error={update.error} />
       <QueryView query={users} what="the users">
         {(rows) => <DataTable caption="Users" columns={columns} rows={rows} rowKey={(row) => row.id} />}
       </QueryView>

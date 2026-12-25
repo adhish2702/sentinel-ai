@@ -10,6 +10,9 @@ type CiteRenderer = (id: string, key: string) => ReactNode
 const INLINE =
   /(\*\*[^*\n]+?\*\*|__[^_\n]+?__|`[^`\n]+?`|\[[^\]\n]+?\]\([^)\s]+?\)|\[S\d+(?:\s*,\s*S\d+)*\]|\*[^*\s][^*\n]*?\*)/g
 
+/** `goals [S1].` reads `goals. [S1]`: a full stop after a marker could end up alone on the next line. */
+const CITE_THEN_STOP = /((?:\s*\[S\d+(?:\s*,\s*S\d+)*\])+)([.,;:])(?=\s|$)/g
+
 function safeLink(target: string): { to: string; internal: boolean } | null {
   if (/^\/(?![/\\])/.test(target)) return { to: target, internal: true }
   if (/^https?:\/\//i.test(target)) return { to: target, internal: false }
@@ -17,7 +20,7 @@ function safeLink(target: string): { to: string; internal: boolean } | null {
 }
 
 function inline(text: string, cite: CiteRenderer, prefix: string): ReactNode[] {
-  return text.split(INLINE).map((part, index) => {
+  return text.replace(CITE_THEN_STOP, '$2$1').split(INLINE).map((part, index) => {
     const key = `${prefix}-${index}`
     if (index % 2 === 0) return <Fragment key={key}>{part}</Fragment>
     if (part.startsWith('**') || part.startsWith('__'))

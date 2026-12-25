@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import AnalystPage from './AnalystPage'
+import { askLink } from './ask'
 
 const session = { id: 's1', title: 'Who won?', created_at: '2026-01-01T00:00:00Z' }
 const message = (id: number, role: 'user' | 'assistant', content: string) => ({
@@ -46,4 +47,21 @@ test('the answer appears when the first load of a new conversation overlaps the 
   fireEvent.change(await screen.findByLabelText('Your question'), { target: { value: 'Who won?' } })
   fireEvent.click(screen.getByRole('button', { name: /ask|send/i }))
   expect(await screen.findByRole('article', { name: 'Answer' }, { timeout: 2000 })).toHaveTextContent('Leicester City won.')
+})
+
+test('a question from another page is typed in but not sent', async () => {
+  const sent: string[] = []
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input instanceof Request ? input.url : input)
+    const method = init?.method ?? (input instanceof Request ? input.method : 'GET')
+    if (method !== 'GET') sent.push(url)
+    return Promise.resolve(json(url.endsWith('/analyst/status') ? { provider: 'grounded_fallback', model: null, is_fallback: true, indexed_documents: 1 } : []))
+  })
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <RouterProvider router={createMemoryRouter([{ path: '/analyst', element: <AnalystPage /> }], { initialEntries: [askLink('How good was Messi?')] })} />
+    </QueryClientProvider>,
+  )
+  expect(await screen.findByLabelText('Your question')).toHaveValue('How good was Messi?')
+  expect(sent).toEqual([])
 })

@@ -47,7 +47,7 @@ function StyleMapView({ map }: { map: ClusterMap }) {
         />
       }
     >
-      <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(15rem,1fr)_minmax(0,2.4fr)]">
+      <div className="grid gap-x-6 gap-y-6 lg:grid-cols-[minmax(13rem,1fr)_minmax(0,3.2fr)]">
         <ul className="space-y-px" aria-label="Styles">
           {styles.map((item) => (
             <li key={item.id}>
@@ -56,8 +56,8 @@ function StyleMapView({ map }: { map: ClusterMap }) {
                 aria-pressed={item.id === style?.id}
                 onClick={() => url.set({ style: item.id })}
                 className={cx(
-                  'flex w-full items-baseline justify-between gap-3 border-l-2 py-2 pr-2 pl-3 text-left text-sm',
-                  item.id === style?.id ? 'border-flag bg-raise font-semibold' : 'border-line text-ink-2 hover:bg-sheet hover:text-ink',
+                  'flex w-full items-baseline justify-between gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors',
+                  item.id === style?.id ? 'bg-accent-dim font-semibold text-ink' : 'text-ink-2 hover:bg-raise hover:text-ink',
                 )}
               >
                 {item.label}
@@ -112,7 +112,7 @@ function Examples({ map, id }: { map: ClusterMap; id: number }) {
       <ul className="mt-1 text-sm">
         {examples.map((player) => (
           <li key={player.id} className="border-b border-line">
-            <button type="button" onClick={() => void navigate(`/players/${player.id}`)} className="flex w-full justify-between gap-4 py-1.5 text-left hover:bg-sheet">
+            <button type="button" onClick={() => void navigate(`/players/${player.id}`)} className="flex w-full justify-between gap-4 py-1.5 text-left transition-colors hover:text-accent">
               <span className="font-medium">{player.name}</span>
               <span className="text-ink-2">{player.team.name}</span>
             </button>
@@ -123,7 +123,7 @@ function Examples({ map, id }: { map: ClusterMap; id: number }) {
   )
 }
 
-/** One style in full ink, the rest of the position group in grey. Two tones stay readable where seven hues would not. */
+/** One style in lime, the rest of the position group in grey. Two tones stay readable where seven hues would not. */
 function Scatter({
   points,
   all,
@@ -162,7 +162,7 @@ function Scatter({
     <div className="relative">
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        className={cx('w-full rounded-md bg-sheet', shown && 'cursor-pointer')}
+        className={cx('w-full rounded-md border border-line bg-deck', shown && 'cursor-pointer')}
         role="img"
         aria-label={`Map of playing styles. ${label} players are highlighted. Players close together play alike.`}
         onPointerMove={nearest}
@@ -177,8 +177,8 @@ function Scatter({
               cx={px(point.x)}
               cy={py(point.y)}
               r={point.id === hover ? 7 : on ? 5 : 3.5}
-              fill={on ? 'var(--color-ink)' : 'var(--color-edge)'}
-              stroke={point.id === hover ? 'var(--color-flag)' : 'var(--color-sheet)'}
+              fill={on ? 'var(--color-accent)' : 'var(--color-edge)'}
+              stroke={point.id === hover ? 'var(--color-ink)' : 'var(--color-deck)'}
               strokeWidth={point.id === hover ? 2.5 : 1}
             />
           )
@@ -193,7 +193,7 @@ function Scatter({
       )}
       <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-2">
         <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="size-2.5 rounded-full bg-ink" /> {label}
+          <span aria-hidden="true" className="size-2.5 rounded-full bg-accent" /> {label}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden="true" className="size-2 rounded-full bg-edge" /> Other styles in this position

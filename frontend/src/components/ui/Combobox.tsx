@@ -110,7 +110,7 @@ export function Combobox<T>({
           id={`${id}-list`}
           role="listbox"
           aria-label={label}
-          className="absolute top-full right-0 left-0 z-40 mt-1 max-h-72 overflow-y-auto rounded-md border border-edge bg-raise py-1 text-left text-sm shadow-[0_12px_32px_rgb(0_0_0/0.5)]"
+          className="absolute top-full right-0 left-0 z-40 mt-1.5 max-h-72 origin-top animate-pop overflow-y-auto float p-1 text-left text-sm"
         >
           {items.map((item, position) => (
             // The input owns the keyboard: options are reached with the arrow keys, not with Tab.
@@ -121,7 +121,7 @@ export function Combobox<T>({
               role="option"
               tabIndex={-1}
               aria-selected={position === highlighted}
-              className={cx('cursor-pointer px-3 py-2', position === highlighted && 'bg-edge/60')}
+              className={cx('cursor-pointer rounded-md px-2.5 py-2', position === highlighted && 'bg-edge/60')}
               onMouseEnter={() => setIndex(position)}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => choose(item)}
@@ -130,7 +130,7 @@ export function Combobox<T>({
             </li>
           ))}
           {items.length === 0 && (
-            <li role="option" aria-selected={false} aria-disabled className="px-3 py-2 text-ink-2">
+            <li role="option" aria-selected={false} aria-disabled className="px-2.5 py-2 text-ink-2">
               {loading ? 'Searching' : emptyText}
             </li>
           )}

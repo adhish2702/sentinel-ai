@@ -8,7 +8,8 @@ import { useSession } from '@/app/auth'
 import { DataTable, type Column } from '@/components/ui/DataTable'
 import { FileDrop } from '@/components/ui/FileDrop'
 import { Tag } from '@/components/ui/Marks'
-import { Page, Section } from '@/components/ui/Page'
+import { Notice, Page, Section } from '@/components/ui/Page'
+import { Stat } from '@/components/ui/Stat'
 import { QueryView } from '@/components/ui/States'
 import { fmtBytes, fmtInt, fmtStamp, sentence } from '@/lib/format'
 import type { Dataset } from '@/types/api'
@@ -23,7 +24,7 @@ const columns: Column<Dataset>[] = [
     header: 'Name',
     sort: (row) => row.name,
     cell: (row) => (
-      <Link to={`/datasets/${row.id}`} className="inline-block max-w-[34rem] truncate align-middle font-semibold hover:underline" title={row.name}>
+      <Link to={`/datasets/${row.id}`} className="inline-block max-w-[34rem] truncate align-middle font-semibold transition-colors hover:text-accent" title={row.name}>
         {row.name}
       </Link>
     ),
@@ -54,29 +55,40 @@ export default function DatasetsPage() {
     onSettled: () => setProgress(null),
   })
   return (
-    <Page title="Datasets" intro="Where every figure in this app comes from, under which licence, and what the checks found.">
+    <Page title="Dataset Management" intro="Where every figure in this app comes from, under which licence, and what the checks found.">
+      {isAdmin ? (
+        <FileDrop
+          title="Drop a CSV file with match results here"
+          hint={
+            <>
+              Up to 50 MB, in the format of football-data.co.uk: <code>Div, Date, HomeTeam, AwayTeam, FTHG, FTAG, FTR</code>. The file is checked first.
+              Nothing reaches the database until you ingest it.
+            </>
+          }
+          accept=".csv"
+          maxBytes={50 * 1024 * 1024}
+          progress={progress}
+          error={upload.isError ? toApiError(upload.error).message : undefined}
+          onFile={(file) => upload.mutate(file)}
+        />
+      ) : (
+        <Notice>Only administrators can add data.</Notice>
+      )}
       <QueryView query={datasets} what="the datasets">
-        {(rows) => <DataTable caption="Datasets" columns={columns} rows={rows} rowKey={(row) => row.id} />}
-      </QueryView>
-      <Section title="Add match results" className="mt-12" note="An uploaded file is checked first. Nothing reaches the database until you ingest it.">
-        {isAdmin ? (
-          <FileDrop
-            title="Upload a CSV file"
-            hint={
-              <>
-                Up to 50 MB. Needed columns: <code>Div, Date, HomeTeam, AwayTeam, FTHG, FTAG, FTR</code>, the format of football-data.co.uk.
-              </>
-            }
-            accept=".csv"
-            maxBytes={50 * 1024 * 1024}
-            progress={progress}
-            error={upload.isError ? toApiError(upload.error).message : undefined}
-            onFile={(file) => upload.mutate(file)}
-          />
-        ) : (
-          <p className="text-sm text-ink-2">Only administrators can add data.</p>
+        {(rows) => (
+          <>
+            <dl className="mt-4 grid panel grid-cols-2 gap-x-8 gap-y-6 p-4 sm:grid-cols-4 sm:p-6">
+              <Stat label="Datasets" value={fmtInt(rows.length)} />
+              <Stat label="Rows in total" value={fmtInt(rows.reduce((sum, row) => sum + (row.row_count ?? 0), 0))} />
+              <Stat label="Size on disk" value={fmtBytes(rows.reduce((sum, row) => sum + (row.size_bytes ?? 0), 0))} />
+              <Stat label="Uploaded files" value={fmtInt(rows.filter((row) => row.origin === 'upload').length)} />
+            </dl>
+            <Section title="All datasets" className="mt-4">
+              <DataTable caption="Datasets" columns={columns} rows={rows} rowKey={(row) => row.id} />
+            </Section>
+          </>
         )}
-      </Section>
+      </QueryView>
     </Page>
   )
 }

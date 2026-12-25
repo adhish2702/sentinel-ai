@@ -64,3 +64,15 @@ export const sentence = (key: string) => {
 }
 
 export const plural = (count: number, one: string, many = `${one}s`) => `${fmtInt(count)} ${count === 1 ? one : many}`
+
+const relative = new Intl.RelativeTimeFormat('en-GB', { numeric: 'auto' })
+/** "3 hours ago", up to a week. Older moments read better as a date. */
+export function fmtAgo(iso: string, now = Date.now()): string {
+  const minutes = Math.round((Date.parse(iso) - now) / 60_000)
+  if (Number.isNaN(minutes)) return DASH
+  if (minutes > -1) return 'just now'
+  if (minutes > -60) return relative.format(minutes, 'minute')
+  if (minutes > -60 * 24) return relative.format(Math.round(minutes / 60), 'hour')
+  if (minutes > -60 * 24 * 7) return relative.format(Math.round(minutes / 1440), 'day')
+  return fmtDate(iso)
+}

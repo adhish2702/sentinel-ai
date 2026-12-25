@@ -4,12 +4,13 @@ import { api } from '@/api/endpoints'
 import { toApiError } from '@/api/error'
 import { isFinished, q } from '@/api/queries'
 import { useSession } from '@/app/auth'
+import { MODEL_PAGES } from '@/app/nav'
 import { Button } from '@/components/ui/Button'
 import { Segmented, Select } from '@/components/ui/Controls'
 import { DataTable, type Column } from '@/components/ui/DataTable'
 import { ConfirmDialog, Dialog } from '@/components/ui/Dialog'
 import { Tag } from '@/components/ui/Marks'
-import { Page, Section } from '@/components/ui/Page'
+import { Page, Problem, Section } from '@/components/ui/Page'
 import { QueryView, SkeletonRows } from '@/components/ui/States'
 import { useToast } from '@/components/ui/Toast'
 import { JobProgress, JobTag } from '@/features/jobs/JobProgress'
@@ -31,7 +32,8 @@ export default function ModelsPage() {
   const view: View = VIEWS.find((item) => item.value === url.text('view'))?.value ?? 'match'
   return (
     <Page
-      title="Models"
+      title="Model Intelligence"
+      tabs={MODEL_PAGES}
       intro="How good each model is on matches it never saw, which version is in use and how it was trained."
       actions={<Segmented label="View" value={view} onChange={(next) => url.set({ view: next })} options={[...VIEWS]} />}
     >
@@ -64,7 +66,7 @@ function Versions() {
       header: 'Model',
       sort: (row) => row.name,
       cell: (row) => (
-        <button type="button" className="py-1.5 font-semibold hover:underline" onClick={() => setOpen(row)}>
+        <button type="button" className="py-1.5 font-semibold transition-colors hover:text-accent" onClick={() => setOpen(row)}>
           {MODEL_LABEL[row.name] ?? sentence(row.name)}
         </button>
       ),
@@ -91,9 +93,11 @@ function Versions() {
   ]
   return (
     <>
-      <QueryView query={models} what="the models" skeleton={<SkeletonRows rows={9} />}>
-        {(rows) => <DataTable caption="Model versions" columns={columns} rows={rows} rowKey={(row) => row.id} />}
-      </QueryView>
+      <Section title="Every trained model" note="Select a model for all of its results and settings.">
+        <QueryView query={models} what="the models" skeleton={<SkeletonRows rows={9} />}>
+          {(rows) => <DataTable caption="Model versions" columns={columns} rows={rows} rowKey={(row) => row.id} />}
+        </QueryView>
+      </Section>
       {switching && (
         <ConfirmDialog
           title="Use this version?"
@@ -169,7 +173,7 @@ function Training() {
   }, [running, client])
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-4">
       <Section title="Train again" note="Training runs in the background. The app keeps using the current models until the new ones are ready.">
         {isAdmin ? (
           <>
@@ -184,20 +188,16 @@ function Training() {
         ) : (
           <p className="text-sm text-ink-2">Only administrators can start a training run.</p>
         )}
-        {train.isError && (
-          <p role="alert" className="mt-3 border-l-2 border-loss pl-3 text-sm">
-            {toApiError(train.error).message}
-          </p>
-        )}
+        {train.isError && <Problem className="mt-3">{toApiError(train.error).message}</Problem>}
         {latest && (
-          <div className="mt-6">
+          <div className="mt-5 border-t border-line pt-5">
             <JobProgress job={latest} />
           </div>
         )}
         {jobs.data && jobs.data.length > 1 && (
-          <ul className="mt-6 max-w-3xl text-sm">
+          <ul className="mt-5 text-sm">
             {jobs.data.slice(1, 8).map((job) => (
-              <li key={job.id} className="flex flex-wrap items-center gap-3 border-b border-line py-2">
+              <li key={job.id} className="flex flex-wrap items-center gap-3 border-t border-line py-2.5">
                 <JobTag status={job.status} /> {job.title}
                 <span className="ml-auto text-ink-3">{fmtStamp(job.created_at)}</span>
               </li>
@@ -225,7 +225,7 @@ function Experiments({ rows }: { rows: ExperimentRun[] }) {
       header: 'Run',
       sort: (row) => row.name,
       cell: (row) => (
-        <button type="button" className="py-1.5 font-semibold hover:underline" onClick={() => setOpen(row)}>
+        <button type="button" className="py-1.5 font-semibold transition-colors hover:text-accent" onClick={() => setOpen(row)}>
           {row.name}
         </button>
       ),

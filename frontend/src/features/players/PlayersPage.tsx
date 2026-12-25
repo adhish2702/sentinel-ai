@@ -8,42 +8,58 @@ import { FilterBar, Segmented, Select, TextField } from '@/components/ui/Control
 import { DataTable, Pagination, type Column } from '@/components/ui/DataTable'
 import { PositionMark, ScoreMeter } from '@/components/ui/Marks'
 import { Page } from '@/components/ui/Page'
-import { Empty, QueryView, SkeletonRows } from '@/components/ui/States'
+import { Empty, QueryView, Skeleton, SkeletonRows } from '@/components/ui/States'
 import { NO_SCORE, Value } from '@/components/ui/Value'
 import { fmtInt, fmtMetric, fmtNum, unitLabel } from '@/lib/format'
 import { useDebounced } from '@/lib/useDebounced'
 import { useUrlState } from '@/lib/urlState'
 import type { PlayerRow } from '@/types/api'
+import { PlayerCard } from './PlayerCard'
 import { StyleMap } from './StyleMap'
 
-const PAGE_SIZE = 25
+/** Divides by two, three and four, so that the last row of cards is full. */
+const PAGE_SIZE = 24
 const MAX_COMPARE = 5
+
+/** What the list can be ranked by besides the measures of the API. */
+const SORTS = [
+  { value: 'performance_score', label: 'Performance score' },
+  { value: 'goals', label: 'Goals' },
+  { value: 'xg', label: 'Expected goals' },
+  { value: 'assists', label: 'Assists' },
+  { value: 'xa', label: 'Expected assists' },
+  { value: 'minutes', label: 'Minutes' },
+  { value: 'name', label: 'Name' },
+]
+const VIEWS = ['cards', 'table', 'styles'] as const
+type View = (typeof VIEWS)[number]
 
 export default function PlayersPage() {
   const url = useUrlState()
-  const view = url.text('view') === 'styles' ? 'styles' : 'list'
+  const view = VIEWS.find((item) => item === url.text('view')) ?? 'cards'
   return (
     <Page
-      title="Players"
+      title="Player Intelligence"
       intro="Every player of the 2015/16 season in England, Spain, Italy and France, measured from event data."
       actions={
-        <Segmented
+        <Segmented<View>
           label="View"
           value={view}
-          onChange={(value) => url.set({ view: value === 'list' ? null : value })}
+          onChange={(value) => url.set({ view: value === 'cards' ? null : value })}
           options={[
-            { value: 'list', label: 'List' },
+            { value: 'cards', label: 'Cards' },
+            { value: 'table', label: 'Table' },
             { value: 'styles', label: 'Playing styles' },
           ]}
         />
       }
     >
-      {view === 'styles' ? <StyleMap /> : <PlayerList />}
+      {view === 'styles' ? <StyleMap /> : <PlayerList view={view} />}
     </Page>
   )
 }
 
-function PlayerList() {
+function PlayerList({ view }: { view: 'cards' | 'table' }) {
   const url = useUrlState()
   const { set } = url
   const { filters } = useReference()
@@ -97,7 +113,7 @@ function PlayerList() {
         <span className="flex items-center gap-3">
           <input
             type="checkbox"
-            className="size-4 accent-(--color-flag)"
+            className="check"
             aria-label={`Select ${row.name} for comparison`}
             checked={isPicked(row)}
             disabled={!isPicked(row) && picked.length >= MAX_COMPARE}
@@ -152,6 +168,19 @@ function PlayerList() {
     },
   ]
   const filtered = !!(inUrl || league || position || style || minutes || metric)
+  const pick = (row: PlayerRow) => (
+    <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-ink-2 has-checked:text-ink">
+      <input
+        type="checkbox"
+        className="check"
+        aria-label={`Select ${row.name} for comparison`}
+        checked={isPicked(row)}
+        disabled={!isPicked(row) && picked.length >= MAX_COMPARE}
+        onChange={() => togglePick(row)}
+      />
+      Compare
+    </label>
+  )
 
   return (
     <>
@@ -168,14 +197,14 @@ function PlayerList() {
         <TextField
           label="Name"
           type="search"
-          className="w-full sm:w-52"
+          className="w-full sm:w-44"
           value={text}
           placeholder="Search players"
           onChange={(event) => setText(event.target.value)}
         />
         <Select
           label="League"
-          className="w-[calc(50%-0.375rem)] sm:w-40"
+          className="w-[calc(50%-0.375rem)] sm:w-36"
           value={league?.toString() ?? ''}
           onChange={(value) => set({ league: value })}
           options={[
@@ -198,7 +227,7 @@ function PlayerList() {
         />
         <Select
           label="Style"
-          className="w-full sm:w-52"
+          className="w-full sm:w-44"
           value={style ?? ''}
           onChange={(value) => set({ style: value })}
           options={[{ value: '', label: 'All styles' }, ...styles.map((item) => ({ value: item.label, label: item.label }))]}
@@ -217,19 +246,19 @@ function PlayerList() {
           ]}
         />
         <Select
-          label="Extra column"
-          className="w-[calc(50%-0.375rem)] sm:w-52"
-          value={metric ?? ''}
-          onChange={(value) => set({ metric: value, sort: value || null, order: null })}
-          options={[
-            { value: '', label: 'None' },
-            ...(filters?.metrics.map((item) => ({ value: item.key, label: item.label })) ?? []),
-          ]}
+          label="Rank by"
+          className="w-[calc(50%-0.375rem)] sm:w-48"
+          value={sort}
+          onChange={(value) => {
+            const measure = filters?.metrics.some((item) => item.key === value)
+            set({ metric: measure ? value : null, sort: value === 'performance_score' ? null : value, order: value === 'name' ? 'asc' : null })
+          }}
+          options={[...SORTS, ...(filters?.metrics.map((item) => ({ value: item.key, label: item.label })) ?? [])]}
         />
       </FilterBar>
 
       {picked.length > 0 && (
-        <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-sm bg-flag-dim px-3 py-2 text-sm">
+        <div className="sticky top-18 z-20 mb-4 flex animate-pop flex-wrap items-center gap-x-4 gap-y-2 float py-2.5 pr-2.5 pl-4 text-sm">
           <span className="min-w-0 flex-1">
             {picked.map((item) => item.name).join(', ')}
             {picked.length >= MAX_COMPARE && <span className="text-ink-2"> (five is the most)</span>}
@@ -246,25 +275,52 @@ function PlayerList() {
       <QueryView
         query={players}
         what="players"
-        skeleton={<SkeletonRows rows={PAGE_SIZE} />}
+        skeleton={view === 'cards' ? <CardSkeleton /> : <SkeletonRows rows={PAGE_SIZE} />}
         isEmpty={(data) => data.total === 0}
         empty={<Empty title="No players match">Try fewer filters. The data covers 2015/16 only.</Empty>}
       >
         {(data) => (
           <>
-            <DataTable
-              caption="Players"
-              columns={columns}
-              rows={data.items}
-              rowKey={(row) => row.id}
-              sort={{ key: sort, order }}
-              onSort={(next) => set({ sort: next.key, order: next.order === 'asc' ? 'asc' : null })}
-              isSelected={isPicked}
-            />
+            {view === 'cards' ? (
+              <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" aria-label="Players">
+                {data.items.map((row) => (
+                  <li key={row.id}>
+                    <PlayerCard
+                      player={row}
+                      highlight={info && { label: `${info.label}, ${unitLabel(info.unit)}`, value: fmtMetric(row.metrics[info.key], info.unit) }}
+                      action={pick(row)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="panel px-4 py-2 sm:px-5">
+                <DataTable
+                  caption="Players"
+                  columns={columns}
+                  rows={data.items}
+                  rowKey={(row) => row.id}
+                  sort={{ key: sort, order }}
+                  onSort={(next) => set({ sort: next.key, order: next.order === 'asc' ? 'asc' : null })}
+                  isSelected={isPicked}
+                />
+              </div>
+            )}
             <Pagination page={page} pageSize={PAGE_SIZE} total={data.total} noun="players" onPage={(next) => set({ page: next })} />
           </>
         )}
       </QueryView>
     </>
+  )
+}
+
+function CardSkeleton() {
+  return (
+    <div role="status" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+      <span className="sr-only">Loading</span>
+      {Array.from({ length: 12 }, (_, index) => (
+        <Skeleton key={index} className="h-52 rounded-lg" />
+      ))}
+    </div>
   )
 }

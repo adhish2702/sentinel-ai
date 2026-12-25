@@ -3,71 +3,115 @@
 @import '@fontsource-variable/hanken-grotesk/index.css';
 
 /*
- * Design tokens. Data colours have one meaning each, everywhere:
+ * Design tokens.
+ *
+ * Surfaces step up from the page to what lies on it: night, deck (navigation, inputs), sheet (panels),
+ * raise (hover, popovers). Lime is spent on three things only: the action to take, the thing that is
+ * active, and a performance that is good. Cyan is the first data colour.
+ *
+ * Data colours have one meaning each, everywhere:
  *   home / draw / away      sides of a fixture
- *   gain / loss             pushes a number up / down, wins / losses
+ *   gain / loss             good / bad, pushes a number up / down
  *   gk df mf fw             one hue, lighter the further up the pitch, always paired with a shape
- *   flag                    the single accent: selection, focus, primary action. Never a data series.
- * Pairs were checked for protan, deutan and tritan separation on the page background.
+ * They were checked on the panel colour for contrast and for protan, deutan and tritan separation.
  */
 @theme {
   --font-sans: 'Hanken Grotesk Variable', system-ui, sans-serif;
   --font-display: 'Anybody Variable', 'Hanken Grotesk Variable', sans-serif;
 
-  --color-night: #0d1420;
-  --color-sheet: #131c2b;
-  --color-raise: #1c2738;
-  --color-line: #263347;
-  --color-edge: #4a5b78;
-  --color-pitch: #191f25;
-  --color-chalk: #6d7a89;
+  --color-night: #080d18;
+  --color-deck: #101827;
+  --color-sheet: #151f30;
+  --color-raise: #1d2a40;
+  --color-line: #233149;
+  --color-edge: #3b4d6d;
+  --color-rim: #546890;
+  --color-pitch: #0e1a26;
+  --color-chalk: #5d7186;
 
-  --color-ink: #e9eff8;
-  --color-ink-2: #aab6ca;
-  --color-ink-3: #8996ad;
+  --color-ink: #f5f7fa;
+  --color-ink-2: #94a3b8;
+  --color-ink-3: #8292ab;
 
-  --color-flag: #f4d35e;
-  --color-flag-dim: #3a3722;
+  --color-accent: #b9f56a;
+  --color-accent-bright: #cdff86;
+  --color-accent-dim: #20301f;
+  --color-cyan: #38c6e8;
+  --color-warn: #f5c451;
 
-  --color-home: #4a94e6;
-  --color-draw: #8a97ad;
-  --color-away: #e2703a;
-  --color-gain: #35c48f;
-  --color-loss: #cf4fa8;
-  --color-gk: #7a52b5;
-  --color-df: #a07adf;
-  --color-mf: #c5aef3;
-  --color-fw: #ece4fc;
+  --color-home: #1fa3c7;
+  --color-draw: #5d6a82;
+  --color-away: #e0713a;
+  --color-gain: #b9f56a;
+  --color-loss: #e5669b;
+  --color-gk: #8b64c8;
+  --color-df: #a98be8;
+  --color-mf: #cbb8f6;
+  --color-fw: #f0eafe;
 
   --text-xs: 0.75rem;
   --text-xs--line-height: 1.1rem;
   --text-sm: 0.8438rem;
-  --text-sm--line-height: 1.25rem;
+  --text-sm--line-height: 1.3rem;
   --text-base: 0.9375rem;
-  --text-base--line-height: 1.45rem;
-  --text-lg: 1.125rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.0625rem;
   --text-lg--line-height: 1.5rem;
   --text-xl: 1.375rem;
   --text-xl--line-height: 1.65rem;
   --text-2xl: 1.75rem;
-  --text-2xl--line-height: 2rem;
-  --text-3xl: 2.375rem;
-  --text-3xl--line-height: 2.5rem;
+  --text-2xl--line-height: 2.05rem;
+  --text-3xl: 2.25rem;
+  --text-3xl--line-height: 2.4rem;
   --text-4xl: 3.25rem;
   --text-4xl--line-height: 3.25rem;
 
-  --radius-sm: 2px;
-  --radius-md: 4px;
-  --radius-lg: 6px;
+  /* Marks, controls, panels: the rounder the corner, the bigger the thing. */
+  --radius-sm: 4px;
+  --radius-md: 9px;
+  --radius-lg: 16px;
+
+  --shadow-panel: inset 0 1px 0 rgb(255 255 255 / 0.035), 0 1px 2px rgb(2 6 15 / 0.4);
+  --shadow-float: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 18px 48px -8px rgb(2 6 15 / 0.75);
+
+  --ease-out: cubic-bezier(0.22, 0.8, 0.3, 1);
+  --animate-page: page 0.24s ease-out;
+  --animate-pop: pop 0.16s var(--ease-out);
+  --animate-toast: toast 0.28s var(--ease-out);
+  --animate-grow: grow 0.6s var(--ease-out) backwards;
+
+  @keyframes page {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: translateY(-6px) scale(0.985);
+    }
+  }
+  @keyframes toast {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+  /* Bars grow from their baseline. The origin is set by the caller for bars that point left. */
+  @keyframes grow {
+    from {
+      transform: scaleX(0);
+    }
+  }
 }
 
 @layer base {
   :root {
     color-scheme: dark;
-    --row: 2.25rem;
+    --row: 2.5rem;
   }
   :root[data-density='compact'] {
-    --row: 1.8rem;
+    --row: 2rem;
   }
   html {
     background: var(--color-night);
@@ -84,13 +128,14 @@
   }
   h1 {
     @apply font-display text-2xl;
-    font-weight: 680;
-    font-stretch: 92%;
+    font-weight: 700;
+    font-stretch: 100%;
+    letter-spacing: -0.012em;
   }
   h2 {
     @apply font-display text-lg;
     font-weight: 640;
-    font-stretch: 95%;
+    font-stretch: 100%;
   }
   h3 {
     @apply text-base font-semibold;
@@ -108,23 +153,30 @@
     cursor: not-allowed;
   }
   :focus-visible {
-    outline: 2px solid var(--color-flag);
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
   /* SVG marks draw their own focus ring, which follows the shape instead of its box. */
-  svg [data-mark]:focus {
+  svg [data-mark]:focus,
+  .recharts-surface:focus,
+  .recharts-surface *:focus {
     outline: none;
   }
+  .recharts-surface:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
   ::selection {
-    background: var(--color-flag);
+    background: var(--color-accent);
     color: var(--color-night);
   }
 }
 
 @utility display {
   font-family: var(--font-display);
-  font-weight: 680;
-  font-stretch: 92%;
+  font-weight: 700;
+  font-stretch: 100%;
 }
 @utility tnum {
   font-variant-numeric: tabular-nums;
@@ -134,26 +186,59 @@
   text-decoration: underline;
   text-decoration-color: var(--color-edge);
   text-underline-offset: 3px;
+  transition: text-decoration-color 0.15s;
   &:hover {
-    text-decoration-color: var(--color-flag);
+    text-decoration-color: var(--color-accent);
   }
 }
 /* A name in a table: quiet until pointed at. */
 @utility rowlink {
-  font-weight: 560;
+  font-weight: 580;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+  transition: text-decoration-color 0.15s;
   &:hover {
-    text-decoration: underline;
-    text-decoration-color: var(--color-flag);
-    text-underline-offset: 3px;
+    text-decoration-color: var(--color-accent);
   }
+}
+@utility panel {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-panel);
+}
+/* A panel that leads somewhere. */
+@utility panel-link {
+  transition:
+    border-color 0.18s,
+    background-color 0.18s,
+    transform 0.18s var(--ease-out);
+  &:hover {
+    border-color: var(--color-edge);
+    background: color-mix(in oklab, var(--color-sheet) 60%, var(--color-raise));
+    transform: translateY(-2px);
+  }
+}
+@utility float {
+  border: 1px solid var(--color-edge);
+  border-radius: 12px;
+  background: var(--color-raise);
+  box-shadow: var(--shadow-float);
 }
 
 @layer components {
   .field {
-    @apply h-10 w-full rounded-md border border-edge bg-night px-3 text-base text-ink placeholder:text-ink-3 sm:h-9 sm:text-sm;
+    @apply h-10 w-full rounded-md border border-rim bg-deck px-3 text-base text-ink placeholder:text-ink-3 sm:h-9.5 sm:text-sm;
+    transition:
+      border-color 0.15s,
+      background-color 0.15s;
   }
   .field:hover:not(:disabled) {
     border-color: var(--color-ink-3);
+  }
+  .field:disabled {
+    opacity: 0.6;
   }
   .field[aria-invalid='true'] {
     border-color: var(--color-loss);
@@ -161,22 +246,50 @@
   select.field {
     appearance: none;
     padding-right: 2rem;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23aab6ca' stroke-width='1.6'%3E%3Cpath d='m2.5 4.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%2394a3b8' stroke-width='1.6'%3E%3Cpath d='m2.5 4.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
-    background-position: right 0.7rem center;
+    background-position: right 0.75rem center;
+  }
+  select.field option {
+    background: var(--color-deck);
+  }
+
+  .check {
+    appearance: none;
+    flex: none;
+    width: 1.05rem;
+    height: 1.05rem;
+    border: 1.5px solid var(--color-rim);
+    border-radius: 5px;
+    background: var(--color-deck) center / 0.8rem no-repeat;
+    transition:
+      border-color 0.15s,
+      background-color 0.15s;
+  }
+  .check:hover:not(:disabled) {
+    border-color: var(--color-ink-3);
+  }
+  .check:checked {
+    border-color: var(--color-accent);
+    background-color: var(--color-accent);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23080d18' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 6.4 2.4 2.4 4.6-5.2'/%3E%3C/svg%3E");
+  }
+  .check:disabled {
+    opacity: 0.45;
   }
 
   .skeleton {
-    border-radius: 2px;
-    background: var(--color-raise);
-    animation: breathe 1.6s ease-in-out infinite alternate;
+    border-radius: 6px;
+    background: linear-gradient(90deg, var(--color-raise) 30%, color-mix(in oklab, var(--color-raise) 70%, var(--color-edge)) 50%, var(--color-raise) 70%);
+    background-size: 300% 100%;
+    animation: shimmer 1.8s ease-in-out infinite;
   }
-  @keyframes breathe {
+  @keyframes shimmer {
     from {
-      opacity: 0.45;
+      background-position: 100% 0;
     }
     to {
-      opacity: 0.9;
+      background-position: 0 0;
     }
   }
 
@@ -191,34 +304,76 @@
   .slider::-webkit-slider-runnable-track {
     height: 4px;
     border-radius: 2px;
-    background: var(--track, var(--color-line));
+    background: linear-gradient(90deg, var(--color-accent) var(--fill, 0%), var(--color-line) var(--fill, 0%));
   }
   .slider::-moz-range-track {
     height: 4px;
     border-radius: 2px;
-    background: var(--track, var(--color-line));
+    background: linear-gradient(90deg, var(--color-accent) var(--fill, 0%), var(--color-line) var(--fill, 0%));
   }
   .slider::-webkit-slider-thumb {
     appearance: none;
-    width: 14px;
-    height: 18px;
-    margin-top: -7px;
-    border-radius: 3px;
+    width: 16px;
+    height: 16px;
+    margin-top: -6px;
+    border-radius: 50%;
     background: var(--color-ink);
     border: 3px solid var(--color-sheet);
-    box-shadow: 0 0 0 1px var(--color-ink-3);
+    box-shadow: 0 0 0 1.5px var(--color-ink-2);
+    transition: box-shadow 0.15s;
   }
   .slider::-moz-range-thumb {
-    width: 9px;
-    height: 13px;
-    border-radius: 3px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
     background: var(--color-ink);
     border: 3px solid var(--color-sheet);
-    box-shadow: 0 0 0 1px var(--color-ink-3);
+    box-shadow: 0 0 0 1.5px var(--color-ink-2);
+  }
+  .slider:hover::-webkit-slider-thumb {
+    box-shadow: 0 0 0 1.5px var(--color-accent);
+  }
+
+  /* Dialogs fade and settle, in both directions where the browser can animate `display`. */
+  dialog.sheet-dialog {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+    transition:
+      opacity 0.18s ease-out,
+      transform 0.18s var(--ease-out),
+      overlay 0.18s allow-discrete,
+      display 0.18s allow-discrete;
+  }
+  dialog.sheet-dialog[open] {
+    opacity: 1;
+    transform: none;
+  }
+  dialog.drawer {
+    transform: translateX(-100%);
+    transition:
+      transform 0.24s var(--ease-out),
+      overlay 0.24s allow-discrete,
+      display 0.24s allow-discrete;
+  }
+  dialog.drawer[open] {
+    transform: none;
+  }
+  @starting-style {
+    dialog.sheet-dialog[open] {
+      opacity: 0;
+      transform: translateY(10px) scale(0.985);
+    }
+    dialog.drawer[open] {
+      transform: translateX(-100%);
+    }
+  }
+  dialog::backdrop {
+    background: rgb(4 8 16 / 0.7);
+    animation: page 0.18s ease-out;
   }
 
   .prose-report {
-    @apply max-w-[72ch] text-base text-ink;
+    @apply max-w-[74ch] text-base text-ink;
   }
   .prose-report > * + * {
     margin-top: 0.75rem;
@@ -226,8 +381,10 @@
   .prose-report :is(h2, h3, h4) {
     @apply font-display text-lg;
     font-weight: 640;
-    font-stretch: 95%;
     margin-top: 1.4rem;
+  }
+  .prose-report > :first-child {
+    margin-top: 0;
   }
   .prose-report ul {
     list-style: disc;
@@ -247,7 +404,24 @@
     @apply w-full text-sm;
   }
   .prose-report :is(th, td) {
-    @apply border-b border-line px-2 py-1 text-left;
+    @apply border-b border-line px-2 py-1.5 text-left;
+  }
+  .prose-report th {
+    @apply font-medium text-ink-2;
+  }
+  /* A report in a wide panel reads as two columns instead of one narrow strip. */
+  @media (min-width: 80rem) {
+    .prose-wide {
+      max-width: none;
+      columns: 2;
+      column-gap: 3.5rem;
+    }
+    .prose-wide :is(h2, h3, h4) {
+      break-after: avoid;
+    }
+    .prose-wide :is(table, ul, ol, p) {
+      break-inside: avoid;
+    }
   }
   .prose-report code {
     @apply rounded-sm bg-raise px-1 py-0.5 text-sm;
@@ -257,14 +431,15 @@
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
-  ::after {
+  ::after,
+  ::backdrop {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
 }
-:root[data-motion='reduce'] :is(*, ::before, ::after) {
+:root[data-motion='reduce'] :is(*, ::before, ::after, ::backdrop) {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;

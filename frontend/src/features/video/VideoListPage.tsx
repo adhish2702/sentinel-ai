@@ -4,12 +4,13 @@ import { Link, useNavigate } from 'react-router'
 import { api } from '@/api/endpoints'
 import { toApiError } from '@/api/error'
 import { isFinished, q } from '@/api/queries'
+import { Icon } from '@/app/icons'
 import { Button } from '@/components/ui/Button'
 import { FileDrop, ProgressBar } from '@/components/ui/FileDrop'
-import { Page, Section } from '@/components/ui/Page'
-import { Empty, QueryView } from '@/components/ui/States'
+import { Page, Problem, Section } from '@/components/ui/Page'
+import { Empty, QueryView, Skeleton } from '@/components/ui/States'
 import { JobTag } from '@/features/jobs/JobProgress'
-import { fmtNum, fmtPct, fmtShare, fmtStamp, plural } from '@/lib/format'
+import { fmtClock, fmtInt, fmtNum, fmtPct, fmtShare, fmtStamp } from '@/lib/format'
 import type { VideoAnalysis, VideoSummary } from '@/types/api'
 
 const MAX_BYTES = 500 * 1024 * 1024
@@ -40,39 +41,42 @@ export default function VideoListPage() {
 
   return (
     <Page
-      title="Video analysis"
+      title="Video Analysis"
       intro="Finds the players and the ball in match footage, follows them from frame to frame and sorts them into teams by kit colour."
     >
       <FileDrop
-        title="Analyse a clip"
+        title="Drop a match clip here"
         hint="MP4, MOV, AVI, MKV or WebM, up to 500 MB. Short clips from one wide camera work best."
         accept=".mp4,.mov,.avi,.mkv,.webm"
         maxBytes={MAX_BYTES}
         progress={progress}
         error={upload.isError && !stopped ? toApiError(upload.error).message : undefined}
+        extra={
+          <Button busy={sample.isPending} onClick={() => sample.mutate()}>
+            Analyse the sample clip
+          </Button>
+        }
         onFile={(file) => upload.mutate(file)}
         onCancel={() => {
           setStopped(true)
           abort.current?.abort()
         }}
       />
-      <p className="mt-3 flex flex-wrap items-center gap-3 text-sm text-ink-2">
-        No footage at hand?
-        <Button size="sm" busy={sample.isPending} onClick={() => sample.mutate()}>
-          Analyse the sample clip
-        </Button>
-        {sample.isError && <span role="alert">{toApiError(sample.error).message}</span>}
-      </p>
+      {sample.isError && <Problem className="mt-3">{toApiError(sample.error).message}</Problem>}
 
-      <Section title="Your analyses" className="mt-10">
-        <QueryView query={videos} what="your analyses">
+      <Section title="Your analyses" className="mt-8" bare>
+        <QueryView query={videos} what="your analyses" skeleton={<CardSkeleton />}>
           {(items) =>
             items.length === 0 ? (
-              <Empty title="Nothing analysed yet">Upload a clip or start with the sample.</Empty>
+              <div className="panel py-8">
+                <Empty icon="video" title="Nothing analysed yet">
+                  Upload a clip, or start with the sample to see what comes out.
+                </Empty>
+              </div>
             ) : (
-              <ul>
+              <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {items.map((item) => (
-                  <VideoRow key={item.job.id} item={item} />
+                  <VideoCard key={item.job.id} item={item} />
                 ))}
               </ul>
             )
@@ -83,38 +87,79 @@ export default function VideoListPage() {
   )
 }
 
-function VideoRow({ item }: { item: VideoAnalysis<VideoSummary> }) {
+function CardSkeleton() {
+  return (
+    <div role="status" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <span className="sr-only">Loading</span>
+      {[0, 1, 2].map((item) => (
+        <Skeleton key={item} className="h-72 rounded-lg" />
+      ))}
+    </div>
+  )
+}
+
+function VideoCard({ item }: { item: VideoAnalysis<VideoSummary> }) {
   const { job, media } = item
   const result = job.result
   return (
-    <li className="grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-4 border-b border-line py-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
-      <Link to={`/video/${job.id}`} tabIndex={-1} aria-hidden="true" className="block aspect-video overflow-hidden rounded-md bg-sheet">
-        {media.thumbnail_url && <img src={media.thumbnail_url} alt="" loading="lazy" className="size-full object-cover" />}
-      </Link>
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <Link to={`/video/${job.id}`} className="truncate font-semibold hover:underline">
-            {job.title}
-          </Link>
-          <JobTag status={job.status} />
-        </div>
-        <p className="mt-0.5 text-xs text-ink-3">{fmtStamp(job.created_at)}</p>
+    <li className="group relative flex flex-col overflow-hidden panel panel-link">
+      <div className="relative aspect-video overflow-hidden bg-deck">
+        {media.thumbnail_url ? (
+          <img
+            src={media.thumbnail_url}
+            alt=""
+            loading="lazy"
+            className="size-full object-cover opacity-90 transition-[opacity,transform] duration-300 group-hover:scale-[1.025] group-hover:opacity-100"
+          />
+        ) : (
+          <span className="grid size-full place-items-center text-ink-3">
+            <Icon name="video" className="size-8" />
+          </span>
+        )}
         {result && (
-          <p className="mt-1 text-sm text-ink-2">
-            {fmtNum(result.video.duration_seconds, 0)} seconds, {plural(result.summary.tracks, 'track')},{' '}
-            {fmtNum(result.summary.mean_players_per_frame, 1)} people in the average frame, ball found in {fmtPct(result.summary.ball_detected_pct, 0)} of frames
+          <span className="absolute right-2 bottom-2 tnum rounded-md bg-night/85 px-1.5 py-0.5 text-xs font-semibold">
+            {fmtClock(result.video.duration_seconds)}
+          </span>
+        )}
+      </div>
+      <div className="flex flex-1 flex-col gap-3 p-4">
+        <div>
+          <h3 className="truncate">
+            <Link to={`/video/${job.id}`} className="after:absolute after:inset-0" title={job.title}>
+              {job.title}
+            </Link>
+          </h3>
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-ink-3">
+            <JobTag status={job.status} />
+            {fmtStamp(job.created_at)}
           </p>
+        </div>
+        {result && (
+          <dl className="mt-auto grid grid-cols-3 gap-2 border-t border-line pt-3">
+            <Small label="Tracks" value={fmtInt(result.summary.tracks)} />
+            <Small label="In the frame" value={fmtNum(result.summary.mean_players_per_frame, 1)} />
+            <Small label="Ball found" value={fmtPct(result.summary.ball_detected_pct, 0)} />
+          </dl>
         )}
         {!isFinished(job.status) && (
-          <div className="mt-2 max-w-md">
+          <div className="mt-auto">
             <ProgressBar value={job.progress} label={job.title} />
-            <p className="mt-1 text-xs text-ink-2">
+            <p className="mt-1.5 text-xs text-ink-2">
               {job.status === 'queued' ? 'Waiting for the worker' : `${job.stage}, ${fmtShare(job.progress)}`}
             </p>
           </div>
         )}
-        {job.error && <p className="mt-1 text-sm text-ink-2">{job.error}</p>}
+        {job.error && <p className="line-clamp-3 text-sm text-ink-2">{job.error}</p>}
       </div>
     </li>
+  )
+}
+
+function Small({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col">
+      <dt className="text-xs text-ink-3">{label}</dt>
+      <dd className="order-first tnum font-semibold">{value}</dd>
+    </div>
   )
 }

@@ -27,10 +27,10 @@ export function ContributionBars({
     <div>
       <div className="mb-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-2">
         <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="h-2 w-3 rounded-[1px] bg-loss" /> {downLabel}
+          <span aria-hidden="true" className="size-2.5 rounded-[2px] bg-loss" /> {downLabel}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="h-2 w-3 rounded-[1px] bg-gain" /> {upLabel}
+          <span aria-hidden="true" className="size-2.5 rounded-[2px] bg-gain" /> {upLabel}
         </span>
       </div>
       <table className="w-full text-sm">
@@ -56,12 +56,12 @@ export function ContributionBars({
                   <span aria-hidden="true" className="relative block h-3.5">
                     <span className="absolute inset-y-[-5px] left-1/2 w-px bg-edge" />
                     <span
-                      className={cx('absolute inset-y-0', up ? 'left-1/2 rounded-r-[2px] bg-gain' : 'right-1/2 rounded-l-[2px] bg-loss')}
+                      className={cx('absolute inset-y-0 animate-grow', up ? 'left-1/2 origin-left rounded-r-[4px] bg-gain' : 'right-1/2 origin-right rounded-l-[4px] bg-loss')}
                       style={{ width: `${share}%` }}
                     />
                   </span>
                 </td>
-                <td className="tnum w-14 py-1 pl-3 text-right">{fmtSigned(row.contribution, digits)}</td>
+                <td className="tnum w-14 py-1 pl-3 text-right font-semibold">{fmtSigned(row.contribution, digits)}</td>
               </tr>
             )
           })}

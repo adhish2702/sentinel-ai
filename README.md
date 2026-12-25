@@ -3,7 +3,7 @@
 Football analytics, match prediction and scouting. It runs on real public data: 25,712 league results since 2010 and every
 on-ball event of 1,517 matches from 2015/16.
 
-![Win, draw and loss probabilities for Arsenal against Chelsea](docs/screenshots/prediction.png)
+![Overview with match outcomes, model accuracy and findings](docs/screenshots/dashboard.png)
 
 ## What it does
 
@@ -17,6 +17,8 @@ on-ball event of 1,517 matches from 2015/16.
 | Video | Finds and follows players and the ball, separates the teams by kit colour, measures movement |
 | Outliers | Performances and matches that differ most from what is typical |
 | Models and data | Training, versions, drift checks, dataset upload |
+
+![Win, draw and loss probabilities for Arsenal against Chelsea](docs/screenshots/prediction.png)
 
 ![Players followed in a match clip](docs/screenshots/video.png)
 

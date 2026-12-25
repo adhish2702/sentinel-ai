@@ -6,6 +6,7 @@ import { api } from '@/api/endpoints'
 import { toApiError } from '@/api/error'
 import { Button } from '@/components/ui/Button'
 import { TextField } from '@/components/ui/Controls'
+import { Problem } from '@/components/ui/Page'
 import { safeNext } from '@/lib/urlState'
 import { AuthLayout } from './AuthLayout'
 
@@ -75,12 +76,8 @@ export default function RegisterPage() {
           onChange={change('password')}
           error={problem?.fields.password}
         />
-        {problem && Object.keys(problem.fields).length === 0 && (
-          <p role="alert" className="border-l-2 border-loss pl-3 text-sm">
-            {problem.message}
-          </p>
-        )}
-        <Button type="submit" variant="primary" className="w-full" busy={register.isPending}>
+        {problem && Object.keys(problem.fields).length === 0 && <Problem>{problem.message}</Problem>}
+        <Button type="submit" variant="primary" className="w-full sm:h-11" busy={register.isPending}>
           Create account
         </Button>
       </form>

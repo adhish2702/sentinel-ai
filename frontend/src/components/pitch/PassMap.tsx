@@ -77,7 +77,7 @@ export function PassNetworkMap({
         <>
           <circle cx={node.x} cy={node.y} r={r + 1} fill="transparent" />
           <circle cx={node.x} cy={node.y} r={r} fill={COLOR[side]} stroke="var(--color-pitch)" strokeWidth="0.5" />
-          {active && <circle cx={node.x} cy={node.y} r={r + 0.9} fill="none" stroke="var(--color-flag)" strokeWidth="0.55" />}
+          {active && <circle cx={node.x} cy={node.y} r={r + 0.9} fill="none" stroke="var(--color-ink)" strokeWidth="0.55" />}
         </>
       ),
     }
@@ -148,7 +148,7 @@ export function AveragePositionsMap({
         ) : (
           <rect x="-1.7" y="-1.7" width="3.4" height="3.4" fill={COLOR.away} stroke="var(--color-pitch)" strokeWidth="0.4" />
         )}
-        {active && <circle r="3" fill="none" stroke="var(--color-flag)" strokeWidth="0.55" />}
+        {active && <circle r="3" fill="none" stroke="var(--color-ink)" strokeWidth="0.55" />}
       </g>
     ),
   }))

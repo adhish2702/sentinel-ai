@@ -97,11 +97,11 @@ export function DataTable<T>({
                   title={column.title}
                   aria-sort={current ? (active.order === 'asc' ? 'ascending' : 'descending') : undefined}
                   className={cx(
-                    'h-8 border-b border-edge bg-night px-2 font-medium whitespace-nowrap text-ink-2',
+                    'h-9 border-b border-edge bg-sheet px-2.5 text-xs font-medium whitespace-nowrap text-ink-2',
                     align === 'right' && 'text-right',
                     align === 'center' && 'text-center',
                     align === 'left' && 'text-left',
-                    index === 0 && 'sticky left-0 z-20 pl-0',
+                    index === 0 && 'sticky left-0 z-20 pl-1',
                     maxHeight && 'sticky top-0 z-10',
                     index === 0 && maxHeight && 'z-30',
                   )}
@@ -111,7 +111,7 @@ export function DataTable<T>({
                       type="button"
                       onClick={() => toggle(id, align === 'left')}
                       className={cx(
-                        'inline-flex h-8 items-center gap-1 hover:text-ink',
+                        'inline-flex h-9 items-center gap-1 transition-colors hover:text-ink',
                         align === 'right' && 'flex-row-reverse',
                         current && 'text-ink',
                       )}
@@ -136,7 +136,7 @@ export function DataTable<T>({
             return (
               <tr
                 key={rowKey(row)}
-                className={cx('group', selected && 'bg-flag-dim')}
+                className={cx('group', selected && 'bg-accent-dim')}
                 aria-selected={isSelected ? !!selected : undefined}
                 onMouseEnter={onRowHover ? () => onRowHover(row) : undefined}
                 onMouseLeave={onRowHover ? () => onRowHover(null) : undefined}
@@ -149,12 +149,12 @@ export function DataTable<T>({
                       key={column.key}
                       scope={index === 0 ? 'row' : undefined}
                       className={cx(
-                        'h-(--row) border-b border-line px-2 font-normal whitespace-nowrap group-hover:bg-sheet',
+                        'h-(--row) border-b border-line px-2.5 font-normal whitespace-nowrap transition-colors group-last:border-b-0 group-hover:bg-raise',
                         align === 'right' && 'text-right',
                         align === 'center' && 'text-center',
                         align === 'left' && 'text-left',
-                        index === 0 && 'sticky left-0 z-10 pl-0',
-                        index === 0 && (selected ? 'bg-flag-dim' : 'bg-night'),
+                        index === 0 && 'sticky left-0 z-10 pl-1',
+                        index === 0 && (selected ? 'bg-accent-dim' : 'bg-sheet'),
                         column.className,
                       )}
                     >
@@ -187,9 +187,9 @@ export function Pagination({
   const pages = Math.max(1, Math.ceil(total / pageSize))
   const first = total === 0 ? 0 : (page - 1) * pageSize + 1
   const button =
-    'h-9 rounded-md border border-line px-3 text-sm hover:not-disabled:border-ink-3 disabled:opacity-45 sm:h-8'
+    'inline-flex h-9 items-center gap-1.5 rounded-md border border-line px-3 text-sm transition-colors hover:not-disabled:border-ink-3 hover:not-disabled:text-ink disabled:opacity-45 sm:h-8'
   return (
-    <nav aria-label={`${noun} pages`} className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-ink-2">
+    <nav aria-label={`${noun} pages`} className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-ink-2">
       <p className="tnum">
         {first.toLocaleString('en-GB')} to {Math.min(page * pageSize, total).toLocaleString('en-GB')} of{' '}
         {total.toLocaleString('en-GB')} {noun}

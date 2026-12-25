@@ -5,12 +5,14 @@ import { api } from '@/api/endpoints'
 import { toApiError } from '@/api/error'
 import { isFinished, q } from '@/api/queries'
 import { useSession } from '@/app/auth'
-import { Button, ButtonLink } from '@/components/ui/Button'
+import { Icon } from '@/app/icons'
+import { Button } from '@/components/ui/Button'
 import { DataTable, type Column } from '@/components/ui/DataTable'
 import { ConfirmDialog } from '@/components/ui/Dialog'
-import { Page, Section } from '@/components/ui/Page'
+import { Page, Problem, Section } from '@/components/ui/Page'
 import { QueryView } from '@/components/ui/States'
 import { JobProgress } from '@/features/jobs/JobProgress'
+import { cx } from '@/lib/cx'
 import { fmtBytes, fmtInt, fmtPct, fmtStamp, plural, sentence } from '@/lib/format'
 import type { ColumnProfile, Dataset, Json } from '@/types/api'
 import { DatasetTag } from './DatasetsPage'
@@ -54,12 +56,13 @@ export default function DatasetPage() {
   return (
     <Page
       title={data?.name ?? 'Dataset'}
+      back={{ to: '/datasets', label: 'Dataset Management' }}
       intro={data && `${data.origin === 'builtin' ? 'Built in' : 'Uploaded'}, added ${fmtStamp(data.created_at)}`}
       actions={
         <div className="flex flex-wrap gap-2">
-          <ButtonLink to="/datasets">All datasets</ButtonLink>
           {isAdmin && upload && (
             <Button onClick={() => setRemoving(true)} disabled={running}>
+              <Icon name="trash" className="size-4" />
               Delete
             </Button>
           )}
@@ -71,13 +74,9 @@ export default function DatasetPage() {
         </div>
       }
     >
-      {ingest.isError && (
-        <p role="alert" className="mb-5 border-l-2 border-loss pl-3 text-sm">
-          {toApiError(ingest.error).message}
-        </p>
-      )}
+      {ingest.isError && <Problem className="mb-4">{toApiError(ingest.error).message}</Problem>}
       {job && (
-        <div className="mb-8">
+        <div className="mb-4 panel p-4 sm:p-5">
           <JobProgress job={job} />
         </div>
       )}
@@ -119,50 +118,63 @@ function Details({ data }: { data: Dataset }) {
     typeof issue === 'string' ? { severity: 'info', message: issue, rows: 0 } : { severity: String(issue.severity ?? 'info'), message: String(issue.message ?? ''), rows: Number(issue.rows ?? 0) },
   )
   return (
-    <div className="space-y-12">
-      <dl className="grid max-w-4xl gap-x-8 gap-y-3 text-sm sm:grid-cols-[10rem_minmax(0,1fr)]">
-        <Fact label="Status">
-          <DatasetTag status={data.status} />
-        </Fact>
-        <Fact label="Content">{sentence(data.kind)}</Fact>
-        <Fact label="Rows">{fmtInt(data.row_count)}</Fact>
-        {data.size_bytes !== null && <Fact label="Size">{fmtBytes(data.size_bytes)}</Fact>}
-        {figures
-          .filter(([key, value]) => !(key === 'rows_in' && value === data.row_count))
-          .map(([key, value]) => (
-            <Fact key={key} label={LABEL[key] ?? sentence(key)}>
-              {fmtInt(value)}
+    <div className="space-y-4">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <Section title="About this dataset">
+          <dl className="grid gap-x-8 gap-y-0.5 text-sm sm:gap-y-3 sm:grid-cols-[9rem_minmax(0,1fr)]">
+            <Fact label="Status">
+              <DatasetTag status={data.status} />
             </Fact>
-          ))}
-        {data.licence && <Fact label="Licence">{data.licence}</Fact>}
-        {data.source_url && (
-          <Fact label="Source">
-            <a href={data.source_url} target="_blank" rel="noreferrer" className="link break-all">
-              {data.source_url}
-            </a>
-          </Fact>
-        )}
-        {data.sha256 && (
-          <Fact label="Fingerprint">
-            <code className="text-xs break-all text-ink-2">{data.sha256}</code>
-          </Fact>
-        )}
-      </dl>
+            <Fact label="Content">{sentence(data.kind)}</Fact>
+            <Fact label="Rows">{fmtInt(data.row_count)}</Fact>
+            {data.size_bytes !== null && <Fact label="Size">{fmtBytes(data.size_bytes)}</Fact>}
+            {figures
+              .filter(([key, value]) => !(key === 'rows_in' && value === data.row_count))
+              .map(([key, value]) => (
+                <Fact key={key} label={LABEL[key] ?? sentence(key)}>
+                  {fmtInt(value)}
+                </Fact>
+              ))}
+            {data.licence && <Fact label="Licence">{data.licence}</Fact>}
+            {data.source_url && (
+              <Fact label="Source">
+                <a href={data.source_url} target="_blank" rel="noreferrer" className="link break-all">
+                  {data.source_url}
+                </a>
+              </Fact>
+            )}
+            {data.sha256 && (
+              <Fact label="Fingerprint">
+                <code className="text-xs break-all text-ink-2">{data.sha256}</code>
+              </Fact>
+            )}
+          </dl>
+        </Section>
 
-      <Section title="What the checks found">
-        {issues.length === 0 ? (
-          <p className="text-sm text-ink-2">No problems.</p>
-        ) : (
-          <ul className="space-y-2 text-sm">
-            {issues.map((issue) => (
-              <li key={issue.message} className={`max-w-[80ch] border-l-2 pl-3 ${issue.severity === 'error' ? 'border-loss' : issue.severity === 'warning' ? 'border-flag' : 'border-edge'}`}>
-                <span className="font-semibold">{sentence(issue.severity)}.</span> {issue.message}
-                {issue.rows > 0 && <span className="text-ink-2"> ({plural(issue.rows, 'row')})</span>}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
+        <Section title="What the checks found">
+          {issues.length === 0 ? (
+            <p className="flex items-center gap-2.5 text-sm">
+              <Icon name="check" className="size-4 text-accent" />
+              No problems.
+            </p>
+          ) : (
+            <ul className="space-y-2 text-sm">
+              {issues.map((issue) => (
+                <li key={issue.message} className="flex gap-2.5">
+                  <Icon
+                    name={issue.severity === 'info' ? 'insight' : 'alert'}
+                    className={cx('mt-0.5 size-4 shrink-0', issue.severity === 'error' ? 'text-loss' : issue.severity === 'warning' ? 'text-warn' : 'text-cyan')}
+                  />
+                  <span className="min-w-0">
+                    <span className="font-semibold">{sentence(issue.severity)}.</span> {issue.message}
+                    {issue.rows > 0 && <span className="text-ink-2"> ({plural(issue.rows, 'row')})</span>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+      </div>
 
       {columns.length > 0 && (
         <Section title="Columns" note={plural(columns.length, 'column')}>
@@ -201,7 +213,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   return (
     <>
       <dt className="text-ink-2">{label}</dt>
-      <dd className="max-sm:mb-2">{children}</dd>
+      <dd className="max-sm:mb-2.5">{children}</dd>
     </>
   )
 }

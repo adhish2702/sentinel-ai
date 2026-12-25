@@ -2,18 +2,21 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { q } from '@/api/queries'
+import { Icon } from '@/app/icons'
 import { ContributionBars } from '@/components/charts/ContributionBars'
 import { PairedBars, type Pair } from '@/components/charts/PairedBars'
-import { outcomeLabels, PitchBar, ProbabilityStrip } from '@/components/charts/ProbabilityBar'
-import { Button } from '@/components/ui/Button'
+import { OUTCOME_COLOR, outcomeLabels, PitchBar, ProbabilityStrip } from '@/components/charts/ProbabilityBar'
+import { Button, ButtonLink } from '@/components/ui/Button'
 import { Segmented } from '@/components/ui/Controls'
 import { Tag } from '@/components/ui/Marks'
 import { Notice, Page, Section } from '@/components/ui/Page'
+import { Dial, Stat } from '@/components/ui/Stat'
 import { Empty, QueryView, Skeleton, SkeletonRows } from '@/components/ui/States'
-import { MatchLine } from '@/features/matches/MatchLine'
+import { MatchLine, Score } from '@/features/matches/MatchLine'
 import { TeamPicker } from '@/features/teams/TeamPicker'
 import { fmtDate, fmtInt, fmtNum, fmtShare } from '@/lib/format'
-import { probabilitySegments } from '@/lib/probability'
+import { probabilitySegments, topOutcome } from '@/lib/probability'
+import { useRemember } from '@/lib/recent'
 import { useUrlState } from '@/lib/urlState'
 import type { Contribution, MatchPrediction, MatchRow, TeamRef } from '@/types/api'
 
@@ -30,6 +33,8 @@ export default function PredictPage() {
   const teams = useQuery(q.teams({}))
   const list = teams.data ?? []
   const find = (id?: number) => list.find((team) => team.id === id)
+  // The model knows league matches only, so teams of other countries are not offered as opponents.
+  const rivals = list.filter((team) => team.id !== home && (!find(home) || team.country === find(home)?.country))
   const ready = home !== undefined && away !== undefined && home !== away
   const prediction = useQuery({ ...q.prediction(home ?? 0, away ?? 0), enabled: ready })
   const examples = EXAMPLES.map(([a, b]) => [list.find((team) => team.name === a), list.find((team) => team.name === b)] as const).filter(
@@ -37,30 +42,40 @@ export default function PredictPage() {
   )
 
   return (
-    <Page title="Match prediction" intro="Win, draw and loss probabilities for a match that would be played next, from results up to the latest round in the data.">
-      <div className="mb-8 grid items-end gap-3 border-y border-line py-4 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]" role="group" aria-label="Teams">
-        <TeamPicker label="Home team" teams={list} selected={find(home)} loading={teams.isPending} onSelect={(team) => url.set({ home: team.id })} />
-        <Button onClick={() => url.set({ home: away, away: home })} disabled={!home && !away}>
-          Swap sides
+    <Page title="Match Predictions" intro="Win, draw and loss probabilities for a match that would be played next, from results up to the latest round in the data.">
+      <div className="mb-4 grid items-end gap-3 panel p-4 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:p-5" role="group" aria-label="Teams">
+        <TeamPicker label="Home team" teams={list} selected={find(home)} loading={teams.isPending} onSelect={(team) => url.set({ home: team.id, away: find(away) && find(away)?.country !== team.country ? null : away })} />
+        <Button onClick={() => url.set({ home: away, away: home })} disabled={!home && !away} className="group" title="Swap sides">
+          <Icon name="swap" className="size-4 transition-transform duration-300 group-hover:rotate-180" />
+          <span className="sm:sr-only">Swap sides</span>
         </Button>
-        <TeamPicker label="Away team" teams={list} selected={find(away)} loading={teams.isPending} onSelect={(team) => url.set({ away: team.id })} />
+        <TeamPicker label="Away team" teams={rivals} selected={find(away)} loading={teams.isPending} onSelect={(team) => url.set({ away: team.id })} />
       </div>
 
       {home !== undefined && home === away ? (
-        <Notice tone="flag">A team cannot play itself. Choose two different teams.</Notice>
+        <Notice tone="warn">A team cannot play itself. Choose two different teams.</Notice>
       ) : !ready ? (
-        <Empty title={home || away ? 'Choose the other team' : 'Choose two teams'}>
-          {examples.length > 0 && !home && !away && (
-            <span className="flex flex-wrap gap-x-4 gap-y-1">
-              For example:
-              {examples.map(([a, b]) => (
-                <Link key={a.id} to={`/predict?home=${a.id}&away=${b.id}`} className="link">
-                  {a.name} v {b.name}
-                </Link>
-              ))}
-            </span>
-          )}
-        </Empty>
+        <div className="panel py-8">
+          <Empty
+            icon="predict"
+            title={home || away ? 'Choose the other team' : 'Choose two teams'}
+            action={
+              examples.length > 0 &&
+              !home &&
+              !away && (
+                <div className="flex flex-wrap justify-center gap-2">
+                  {examples.map(([a, b]) => (
+                    <ButtonLink key={a.id} size="sm" to={`/predict?home=${a.id}&away=${b.id}`}>
+                      {a.name} v {b.name}
+                    </ButtonLink>
+                  ))}
+                </div>
+              )
+            }
+          >
+            The model answers with three probabilities, the reasons behind them and what it does not know.
+          </Empty>
+        </div>
       ) : (
         <QueryView query={prediction} what="the prediction" skeleton={<PredictionSkeleton />}>
           {(data) => <Prediction key={`${data.home_team.id}-${data.away_team.id}`} data={data} />}
@@ -72,10 +87,20 @@ export default function PredictPage() {
 
 function PredictionSkeleton() {
   return (
-    <div role="status">
+    <div role="status" className="space-y-4">
       <span className="sr-only">Calculating</span>
-      <Skeleton className="h-44 w-full sm:h-60 lg:h-72" />
-      <SkeletonRows rows={8} className="mt-10" />
+      <div className="panel p-4 sm:p-6">
+        <Skeleton className="h-8 w-72 max-w-full" />
+        <Skeleton className="mt-6 h-44 w-full rounded-[14px] sm:h-60 lg:h-72" />
+        <div className="mt-14 grid gap-6 sm:grid-cols-3">
+          <Skeleton className="h-14" />
+          <Skeleton className="h-14" />
+          <Skeleton className="h-14" />
+        </div>
+      </div>
+      <div className="panel p-5">
+        <SkeletonRows rows={8} />
+      </div>
     </div>
   )
 }
@@ -87,62 +112,86 @@ function Prediction({ data }: { data: MatchPrediction }) {
   const labels = outcomeLabels(home.name, away.name)
   const quality = useQuery(q.modelComparison())
   const active = quality.data?.models.find((model) => model.is_active)
+  const top = topOutcome(data.probabilities)
+  const lead = probabilitySegments(data.probabilities).find((segment) => segment.outcome === top)!
+  const margin = Math.round(data.confidence.margin * 100)
+  useRemember({
+    kind: 'prediction',
+    to: `/predict?home=${home.id}&away=${away.id}`,
+    title: `${home.name} v ${away.name}`,
+    note: `Prediction: ${labels[top].charAt(0).toLowerCase() === 'd' ? 'draw' : labels[top]}, ${lead.percent}%`,
+  })
   return (
-    <div className="space-y-12">
-      <div>
+    <div className="space-y-4">
+      <section aria-label="Prediction" className="panel p-4 sm:p-6">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
+          <div>
+            <p className="text-sm text-ink-2">Most likely result</p>
+            <p className="display text-2xl text-balance sm:text-3xl">{labels[top]}</p>
+          </div>
+          <p className="max-w-[46ch] text-sm text-ink-2">
+            A probability, not a promise: {100 - lead.percent} times out of 100 a match like this ends differently.
+          </p>
+        </div>
         <PitchBar value={data.probabilities} labels={labels} size="hero" />
-        <div className="mt-6 grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+        <div className="mt-6 grid gap-x-10 gap-y-6 border-t border-line pt-6 lg:grid-cols-[auto_minmax(0,1fr)]">
           <dl className="flex gap-10">
-            <div className="flex flex-col">
-              <dt className="text-xs text-ink-2">Expected goals, {home.name}</dt>
-              <dd className="order-first text-3xl font-semibold tracking-tight">{fmtNum(data.expected_home_goals, 1)}</dd>
-            </div>
-            <div className="flex flex-col">
-              <dt className="text-xs text-ink-2">Expected goals, {away.name}</dt>
-              <dd className="order-first text-3xl font-semibold tracking-tight">{fmtNum(data.expected_away_goals, 1)}</dd>
-            </div>
+            <Stat big label={`Expected goals, ${home.name}`} value={fmtNum(data.expected_home_goals, 1)} />
+            <Stat big label={`Expected goals, ${away.name}`} value={fmtNum(data.expected_away_goals, 1)} />
           </dl>
-          <div className="text-sm">
-            <p className="font-semibold">{LEVEL[data.confidence.level]}</p>
-            <p className="mt-1 max-w-[68ch] text-ink-2">{data.confidence.note}</p>
-            {active && quality.data && (
-              <p className="mt-2 max-w-[68ch] text-ink-2">
-                Over all {fmtInt(quality.data.test_rows)} test matches the model named the right result in {fmtShare(active.accuracy)} of cases.{' '}
-                <Link to="/models" className="link">
-                  How good is the model?
-                </Link>
+          <div className="flex gap-5 text-sm lg:border-l lg:border-line lg:pl-10">
+            <Dial
+              className="size-20 text-lg"
+              value={data.confidence.margin}
+              label={`${margin} points ahead of the next likeliest result`}
+              text={`+${margin}`}
+            />
+            <div>
+              <p className="font-semibold">
+                {LEVEL[data.confidence.level]}, {margin} points ahead of the next likeliest result
               </p>
-            )}
+              <p className="mt-1 max-w-[68ch] text-ink-2">{data.confidence.note}</p>
+              {active && quality.data && (
+                <p className="mt-2 max-w-[68ch] text-ink-2">
+                  Over all {fmtInt(quality.data.test_rows)} test matches the model named the right result in {fmtShare(active.accuracy)} of cases.{' '}
+                  <Link to="/models" className="link">
+                    How good is the model?
+                  </Link>
+                </p>
+              )}
+            </div>
           </div>
         </div>
         {data.warnings.length > 0 && (
           <div className="mt-5 space-y-2">
             {data.warnings.map((warning) => (
-              <Notice key={warning} tone="flag">
+              <Notice key={warning} tone="warn">
                 {warning}
               </Notice>
             ))}
           </div>
         )}
-      </div>
+      </section>
 
-      <div className="grid gap-x-10 gap-y-12 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Why home={home} away={away} />
-        <Scorelines data={data} />
+        <div className="grid gap-4">
+          <Scorelines data={data} />
+          <Models data={data} />
+        </div>
       </div>
 
-      <div className="grid gap-x-10 gap-y-12 xl:grid-cols-2">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Numbers data={data} />
-        <Models data={data} />
-      </div>
-
-      <div className="grid gap-x-10 gap-y-10 xl:grid-cols-3">
-        <Matches title={`${home.name}, last five`} rows={data.form.home} />
-        <Matches title={`${away.name}, last five`} rows={data.form.away} />
         <Matches title="Last meetings" rows={data.head_to_head.slice(0, 5)} empty="No league meeting since 2010/11." />
       </div>
 
-      <p className="max-w-[80ch] text-xs text-ink-3">
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Matches title={`${home.name}, last five`} rows={data.form.home} />
+        <Matches title={`${away.name}, last five`} rows={data.form.away} />
+      </div>
+
+      <p className="max-w-[80ch] px-1 text-xs text-ink-3">
         {data.disclaimer} Model version {data.model_version}, results to {fmtDate(data.data_through)}.
       </p>
     </div>
@@ -157,11 +206,12 @@ function Scorelines({ data }: { data: MatchPrediction }) {
       <ol className="space-y-2 text-sm">
         {data.likely_scorelines.map((line) => (
           <li key={`${line.home}-${line.away}`} className="flex items-center gap-3">
-            <span className="tnum w-14 shrink-0 rounded-sm bg-raise text-center leading-7 font-semibold">
-              {line.home} – {line.away}
-            </span>
+            <Score home={line.home} away={line.away} />
             <span aria-hidden="true" className="h-2.5 flex-1">
-              <span className="block h-full rounded-r-[2px] bg-ink-2" style={{ width: `${(line.probability / peak) * 100}%` }} />
+              <span
+                className="block h-full origin-left animate-grow rounded-r-[4px]"
+                style={{ width: `${(line.probability / peak) * 100}%`, background: OUTCOME_COLOR[line.home > line.away ? 'home' : line.home < line.away ? 'away' : 'draw'] }}
+              />
             </span>
             <span className="tnum w-12 text-right">{fmtShare(line.probability, 1)}</span>
           </li>

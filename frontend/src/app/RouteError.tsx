@@ -21,7 +21,7 @@ export function RouteError() {
         onRetry={() => window.location.reload()}
       />
       {import.meta.env.DEV && error instanceof Error && (
-        <pre className="mt-6 overflow-x-auto bg-sheet p-3 text-xs text-ink-2">{error.stack}</pre>
+        <pre className="mt-6 overflow-x-auto rounded-md border border-line bg-sheet p-3 text-xs text-ink-2">{error.stack}</pre>
       )}
     </div>
   )

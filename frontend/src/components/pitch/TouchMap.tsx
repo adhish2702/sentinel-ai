@@ -22,9 +22,9 @@ function heatImage(zones: Zone[], rows: number, columns: number, rgb: [number, n
 }
 
 const RGB: Record<string, [number, number, number]> = {
-  home: [74, 148, 230],
-  away: [226, 112, 58],
-  solo: [233, 239, 248],
+  home: [56, 198, 232],
+  away: [240, 130, 74],
+  solo: [185, 245, 106],
 }
 
 export function TouchMap({
@@ -71,7 +71,7 @@ export function TouchMap({
           width={zone.width - 0.6}
           height={zone.height - 0.6}
           fill="transparent"
-          stroke={active ? 'var(--color-flag)' : 'none'}
+          stroke={active ? 'var(--color-accent)' : 'none'}
           strokeWidth="0.5"
         />
       ),

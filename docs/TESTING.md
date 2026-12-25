@@ -6,8 +6,8 @@
 | `tests/unit/nlp` | 107 | Name recognition, answers, reports, number checks, provider adapters |
 | `tests/unit/mlops` | 52 | Training orchestration, drift, experiments, Docker and Compose files |
 | `tests/unit/cv`, `tests/unit/deep` | 60 | Tracking and distances on drawn clips with known answers, networks, sequences, anomaly scores |
-| `tests/integration` | 150 | API with a real PostgreSQL database: access, uploads, jobs, worker |
-| `frontend/src/**/*.test.ts(x)` | 18 | Routing, error pages, chat, model names, scouting profiles, video positions |
+| `tests/integration` | 151 | API with a real PostgreSQL database: access, uploads, jobs, worker, many requests at once |
+| `frontend/src/**/*.test.ts(x)` | 25 | Routing, error pages, search, notifications, chat, report text, model names, scouting profiles, video positions |
 
 ## Run them
 
@@ -34,4 +34,4 @@ other name, so they never touch the `sentinel` database. No test calls a remote 
 
 ## Checked by hand
 
-Screens were looked at in Chrome at 1440 and 390 pixels wide. Not automated: there are no browser tests in the repository.
+Every page was looked at in Chrome at 390, 768, 1280 and 1920 pixels wide. Not automated: there are no browser tests in the repository.

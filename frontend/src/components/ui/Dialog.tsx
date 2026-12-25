@@ -27,12 +27,12 @@ export function Dialog({
         event.preventDefault()
         onClose()
       }}
-      className={`m-auto max-h-[85dvh] w-[min(92vw,${wide ? '60rem' : '30rem'})] overflow-y-auto rounded-lg border border-edge bg-sheet p-0 text-ink backdrop:bg-black/60`}
+      className="sheet-dialog m-auto max-h-[85dvh] overflow-y-auto rounded-lg border border-edge bg-sheet p-0 text-ink shadow-float"
       style={{ width: `min(92vw, ${wide ? '60rem' : '30rem'})` }}
     >
-      <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
+      <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-line bg-sheet px-5 py-4">
         <h2>{title}</h2>
-        <button type="button" onClick={onClose} aria-label="Close" className="-m-2 p-2 text-ink-2 hover:text-ink">
+        <button type="button" onClick={onClose} aria-label="Close" className="-m-2 rounded-md p-2 text-ink-2 transition-colors hover:bg-raise hover:text-ink">
           <svg viewBox="0 0 16 16" className="size-4" aria-hidden="true">
             <path d="m3 3 10 10M13 3 3 13" stroke="currentColor" strokeWidth="1.8" />
           </svg>

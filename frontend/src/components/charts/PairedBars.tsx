@@ -41,9 +41,9 @@ export function PairedBars({
           const side = (value: number | null, right: boolean) => (
             <td className={right ? 'py-1.5 text-left' : 'py-1.5 text-right'}>
               <span className="tnum font-semibold">{row.format(value)}</span>
-              <span aria-hidden="true" className={right ? 'mt-1 flex h-1.5' : 'mt-1 flex h-1.5 justify-end'}>
+              <span aria-hidden="true" className={right ? 'mt-1.5 flex h-2 rounded-r-full bg-raise' : 'mt-1.5 flex h-2 justify-end rounded-l-full bg-raise'}>
                 <span
-                  className={right ? 'h-full rounded-r-[2px]' : 'h-full rounded-l-[2px]'}
+                  className={right ? 'h-full origin-left animate-grow rounded-r-full' : 'h-full origin-right animate-grow rounded-l-full'}
                   style={{ width: `${((value ?? 0) / peak) * 100}%`, background: right ? rightColor : leftColor }}
                 />
               </span>

@@ -7,6 +7,8 @@ export const OUTCOME_COLOR: Record<Outcome, string> = {
   draw: 'var(--color-draw)',
   away: 'var(--color-away)',
 }
+/** Ink that reads on each zone. */
+const OUTCOME_INK: Record<Outcome, string> = { home: 'text-night', draw: 'text-ink', away: 'text-night' }
 
 type Labels = Record<Outcome, string>
 export const outcomeLabels = (home: string, away: string): Labels => ({
@@ -28,7 +30,7 @@ export function ProbabilityStrip({ value, labels }: { value: OutcomeProbabilitie
         <span
           key={segment.outcome}
           title={`${labels[segment.outcome]} ${segment.percent}%`}
-          className="h-full first:rounded-l-[2px] last:rounded-r-[2px]"
+          className="h-full first:rounded-l-full last:rounded-r-full"
           style={{ width: `${segment.share * 100}%`, background: OUTCOME_COLOR[segment.outcome] }}
         />
       ))}
@@ -56,16 +58,22 @@ export function PitchBar({
       aria-label={segments.map((segment) => `${labels[segment.outcome]} ${segment.percent}%`).join(', ')}
       className="w-full"
     >
-      <div className={cx('relative w-full', hero ? 'h-44 sm:h-60 lg:h-72' : 'h-28 sm:h-36')}>
+      <div className={cx('relative w-full overflow-hidden rounded-[14px]', hero ? 'h-44 sm:h-60 lg:h-72' : 'h-32 sm:h-40')}>
         <div className="absolute inset-0 flex gap-[3px]">
           {segments.map((segment) => (
             <div
               key={segment.outcome}
-              className="h-full transition-[width] duration-500 ease-out first:rounded-l-md last:rounded-r-md"
+              className="h-full transition-[width] duration-700 ease-out"
               style={{ width: `${segment.share * 100}%`, background: OUTCOME_COLOR[segment.outcome] }}
             />
           ))}
         </div>
+        {/* Mown stripes, as on the real thing. */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0"
+          style={{ background: 'repeating-linear-gradient(90deg, rgb(255 255 255 / 0.045) 0 8.333%, transparent 8.333% 16.666%)' }}
+        />
         <svg
           viewBox="0 0 120 30"
           preserveAspectRatio="none"
@@ -73,24 +81,24 @@ export function PitchBar({
           aria-hidden="true"
           fill="none"
           stroke="white"
-          strokeOpacity="0.38"
+          strokeOpacity="0.42"
           strokeWidth="1.5"
         >
           <path vectorEffect="non-scaling-stroke" d="M60 0v30M0 5h13v20H0M120 5h-13v20h13M0 10.5h4.5v9H0M120 10.5h-4.5v9h4.5" />
         </svg>
         <span
           aria-hidden="true"
-          className="absolute top-1/2 left-1/2 aspect-square h-3/5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[1.5px] border-white/38"
+          className="absolute top-1/2 left-1/2 aspect-square h-3/5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[1.5px] border-white/42"
         />
         <div aria-hidden="true" className="absolute inset-0 flex gap-[3px]">
           {segments.map((segment) => (
             <div
               key={segment.outcome}
               style={{ width: `${segment.share * 100}%` }}
-              className="@container flex min-w-0 flex-col justify-end p-2 text-night sm:p-4"
+              className={cx('@container flex min-w-0 flex-col justify-end p-2.5 sm:p-4', OUTCOME_INK[segment.outcome])}
             >
               {segment.share >= 0.07 && (
-                <span className={cx('display leading-none', hero ? 'text-[min(5.5rem,34cqw)]' : 'text-[min(3.25rem,36cqw)]')}>
+                <span className={cx('display leading-none', hero ? 'text-[min(5.5rem,32cqw)]' : 'text-[min(3.25rem,34cqw)]')}>
                   {segment.percent}%
                 </span>
               )}
@@ -98,15 +106,15 @@ export function PitchBar({
           ))}
         </div>
       </div>
-      <figcaption className="mt-2 flex justify-between gap-3 text-sm">
+      <figcaption className="mt-2.5 flex justify-between gap-3 text-sm">
         {OUTCOMES.map((outcome, index) => {
           const segment = segments[index]!
           return (
             <span
               key={outcome}
-              className={cx('flex min-w-0 items-baseline gap-1.5', index === 1 && 'justify-center', index === 2 && 'justify-end text-right')}
+              className={cx('flex min-w-0 items-baseline gap-2', index === 1 && 'justify-center', index === 2 && 'justify-end text-right')}
             >
-              <span aria-hidden="true" className="size-2 shrink-0 rounded-[1px]" style={{ background: OUTCOME_COLOR[outcome] }} />
+              <span aria-hidden="true" className="size-2.5 shrink-0 rounded-[3px]" style={{ background: OUTCOME_COLOR[outcome] }} />
               <span className="min-w-0">
                 {labels[outcome]}
                 {segment.share < 0.07 && <span className="tnum text-ink-2"> {segment.percent}%</span>}

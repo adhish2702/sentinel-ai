@@ -3,7 +3,7 @@ import { cx } from '@/lib/cx'
 
 export function Label({ htmlFor, children, hint }: { htmlFor: string; children: ReactNode; hint?: ReactNode }) {
   return (
-    <label htmlFor={htmlFor} className="mb-1 block text-xs font-medium text-ink-2">
+    <label htmlFor={htmlFor} className="mb-1.5 block text-xs font-medium text-ink-2">
       {children}
       {hint && <span className="font-normal text-ink-3"> {hint}</span>}
     </label>
@@ -70,7 +70,7 @@ export function TextField({
       />
       {(error || hint) && (
         <p id={noteId} className={cx('mt-1 text-xs', error ? 'text-ink' : 'text-ink-3')}>
-          {error ? <span className="border-l-2 border-loss pl-1.5">{error}</span> : hint}
+          {error ? <span className="border-l-2 border-loss pl-2">{error}</span> : hint}
         </p>
       )}
     </div>
@@ -92,7 +92,7 @@ export function Checkbox({
     <label className="inline-flex min-h-8 cursor-pointer items-center gap-2 text-sm text-ink-2 has-checked:text-ink">
       <input
         type="checkbox"
-        className="size-4 accent-(--color-flag)"
+        className="check"
         checked={checked}
         disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}
@@ -120,15 +120,15 @@ export function Segmented<V extends string>({
   return (
     <fieldset className={cx('min-w-0', className)}>
       <legend className="sr-only">{label}</legend>
-      <div className="inline-flex max-w-full flex-wrap gap-px overflow-hidden rounded-md border border-line bg-line">
+      <div className="inline-flex max-w-full flex-wrap gap-0.5 rounded-[11px] border border-line bg-deck p-[3px]">
         {options.map((option) => (
           <label
             key={option.value}
             title={option.title}
             className={cx(
-              'relative inline-flex h-9 items-center bg-sheet px-3 text-sm font-medium text-ink-2 sm:h-8',
-              'has-checked:bg-raise has-checked:text-ink has-checked:shadow-[inset_0_-2px_0_var(--color-flag)]',
-              'has-focus-visible:z-10 has-focus-visible:outline-2 has-focus-visible:outline-flag',
+              'relative inline-flex h-9 items-center rounded-md px-3 text-sm font-medium text-ink-2 transition-colors sm:h-7.5',
+              'has-checked:bg-raise has-checked:text-accent has-checked:shadow-[inset_0_0_0_1px_var(--color-edge)]',
+              'has-focus-visible:z-10 has-focus-visible:outline-2 has-focus-visible:outline-accent',
               option.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:text-ink',
             )}
           >
@@ -150,10 +150,10 @@ export function Segmented<V extends string>({
 
 export function FilterBar({ children, onReset }: { children: ReactNode; onReset?: () => void }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end gap-3 border-y border-line py-3" role="group" aria-label="Filters">
+    <div className="mb-5 flex flex-wrap items-end gap-3 panel p-4" role="group" aria-label="Filters">
       {children}
       {onReset && (
-        <button type="button" onClick={onReset} className="h-9 px-1 text-sm link">
+        <button type="button" onClick={onReset} className="h-9.5 px-1 text-sm link">
           Clear filters
         </button>
       )}

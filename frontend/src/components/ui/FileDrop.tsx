@@ -1,7 +1,9 @@
 import { useId, useRef, useState, type ReactNode } from 'react'
+import { Icon } from '@/app/icons'
 import { cx } from '@/lib/cx'
 import { fmtBytes, fmtShare } from '@/lib/format'
 import { Button } from './Button'
+import { Problem } from './Page'
 
 /** A file picker that also accepts a dropped file. The server checks the content again. */
 export function FileDrop({
@@ -11,6 +13,7 @@ export function FileDrop({
   maxBytes,
   progress,
   error,
+  extra,
   onFile,
   onCancel,
 }: {
@@ -22,6 +25,8 @@ export function FileDrop({
   /** Share sent so far, 0-1, while an upload runs. */
   progress: number | null
   error?: string
+  /** Another way to begin, next to the file button. */
+  extra?: ReactNode
   onFile: (file: File) => void
   onCancel?: () => void
 }) {
@@ -45,7 +50,7 @@ export function FileDrop({
 
   return (
     <div
-      className={cx('rounded-md border border-dashed p-5', over ? 'border-flag bg-sheet' : 'border-edge')}
+      className={cx('rounded-lg border-[1.5px] border-dashed p-5 transition-colors sm:p-7', over ? 'border-accent bg-accent/8' : 'border-edge bg-sheet hover:border-rim')}
       onDragOver={(event) => {
         event.preventDefault()
         setOver(true)
@@ -57,10 +62,16 @@ export function FileDrop({
         take(event.dataTransfer.files[0])
       }}
     >
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-4">
+        <span
+          aria-hidden="true"
+          className={cx('grid size-13 shrink-0 place-items-center rounded-full border transition-colors', over ? 'border-accent text-accent' : 'border-edge bg-raise text-ink-2')}
+        >
+          <Icon name="upload" className="size-5.5" />
+        </span>
         <div className="min-w-0 flex-1 basis-60">
-          <label htmlFor={id} className="font-semibold">
-            {title}
+          <label htmlFor={id} className="text-base font-semibold">
+            {over ? 'Drop the file to start' : title}
           </label>
           <div className="mt-0.5 text-sm text-ink-2">{hint}</div>
         </div>
@@ -77,25 +88,26 @@ export function FileDrop({
             event.target.value = ''
           }}
         />
-        {busy ? (
-          onCancel && <Button onClick={onCancel}>Stop upload</Button>
-        ) : (
-          <Button variant="primary" onClick={() => input.current?.click()}>
-            Choose a file
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {busy ? (
+            onCancel && <Button onClick={onCancel}>Stop upload</Button>
+          ) : (
+            <>
+              {extra}
+              <Button variant="primary" onClick={() => input.current?.click()}>
+                Choose a file
+              </Button>
+            </>
+          )}
+        </div>
       </div>
       {busy && (
-        <div className="mt-4">
+        <div className="mt-5" role="status">
           <ProgressBar value={progress} label="Upload" />
-          <p className="mt-1 text-xs text-ink-2">{progress < 1 ? `${fmtShare(progress)} sent` : 'Checking the file'}</p>
+          <p className="mt-1.5 tnum text-xs text-ink-2">{progress < 1 ? `${fmtShare(progress)} sent` : 'Checking the file'}</p>
         </div>
       )}
-      {message && !busy && (
-        <p role="alert" className="mt-3 border-l-2 border-loss pl-3 text-sm">
-          {message}
-        </p>
-      )}
+      {message && !busy && <Problem className="mt-4">{message}</Problem>}
     </div>
   )
 }
@@ -104,7 +116,7 @@ export function ProgressBar({ value, label }: { value: number; label: string }) 
   const percent = Math.round(Math.min(1, Math.max(0, value)) * 100)
   return (
     <div role="progressbar" aria-label={label} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="h-1.5 rounded-full bg-line">
-      <div className="h-full rounded-full bg-flag transition-[width] duration-300" style={{ width: `${percent}%` }} />
+      <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${percent}%` }} />
     </div>
   )
 }

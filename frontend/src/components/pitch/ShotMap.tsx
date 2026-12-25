@@ -8,7 +8,7 @@ export interface ShotMapShot extends Shot {
   flip?: boolean
 }
 
-const COLOR = { home: 'var(--color-home)', away: 'var(--color-away)', solo: 'var(--color-ink)' }
+const COLOR = { home: 'var(--color-home)', away: 'var(--color-away)', solo: 'var(--color-accent)' }
 
 export function ShotGlyph({ r, goal, color, active }: { r: number; goal: boolean; color: string; active?: boolean }) {
   return (
@@ -23,7 +23,7 @@ export function ShotGlyph({ r, goal, color, active }: { r: number; goal: boolean
       />
       {/* Goals are solid with a bright outer ring, everything else is a hollow ring. */}
       {goal && <circle r={r + 0.65} fill="none" stroke="var(--color-ink)" strokeWidth="0.42" />}
-      {active && <circle r={r + 1.5} fill="none" stroke="var(--color-flag)" strokeWidth="0.55" />}
+      {active && <circle r={r + 1.5} fill="none" stroke="var(--color-ink)" strokeWidth="0.55" />}
     </>
   )
 }
@@ -90,7 +90,7 @@ export function ShotMap({
 }
 
 export function ShotLegend({ solo }: { solo?: boolean }) {
-  const color = solo ? 'var(--color-ink)' : 'var(--color-ink-2)'
+  const color = solo ? 'var(--color-accent)' : 'var(--color-ink-2)'
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-ink-2">
       <span className="inline-flex items-center gap-1.5">

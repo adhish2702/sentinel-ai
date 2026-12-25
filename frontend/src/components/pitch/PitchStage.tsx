@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { Icon } from '@/app/icons'
 import { cx } from '@/lib/cx'
 import { PITCH } from './geometry'
 import { useRoving } from './useRoving'
@@ -78,7 +79,7 @@ export function PitchStage({
     <figure className={cx('relative', className)} aria-label={label}>
       <svg
         viewBox={`${left} ${top} ${width} ${height}`}
-        className="block w-full rounded-sm bg-pitch select-none"
+        className="block w-full rounded-md bg-pitch select-none"
         role="group"
         aria-label={`${label}. ${marks.length ? 'Use the arrow keys to move between marks.' : ''}`}
       >
@@ -111,8 +112,16 @@ export function PitchStage({
       </svg>
       {directions && (
         <figcaption className="mt-1.5 flex justify-between gap-4 text-xs text-ink-3">
-          <span>{directions.left && <>← {directions.left}</>}</span>
-          <span className="text-right">{directions.right && <>{directions.right} →</>}</span>
+          <span>{directions.left && (
+              <span className="inline-flex items-center gap-1">
+                <Icon name="left" className="size-3" /> {directions.left}
+              </span>
+            )}</span>
+          <span className="text-right">{directions.right && (
+              <span className="inline-flex items-center gap-1">
+                {directions.right} <Icon name="right" className="size-3" />
+              </span>
+            )}</span>
         </figcaption>
       )}
       {shown && (
@@ -131,7 +140,7 @@ export function Tip({ x, y, children }: { x: number; y: number; children: ReactN
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute z-30 w-max max-w-60 rounded-md border border-edge bg-raise px-3 py-2 text-xs text-ink shadow-[0_8px_24px_rgb(0_0_0/0.5)]"
+      className="pointer-events-none absolute z-30 w-max max-w-60 float px-3.5 py-2.5 text-xs text-ink"
       style={{
         left: `${x * 100}%`,
         top: `${y * 100}%`,

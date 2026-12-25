@@ -68,5 +68,5 @@ test('a signed-in visitor sees the page inside the navigation', async () => {
   tokenStore.set('token')
   show(routes, '/settings')
   expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument()
-  expect(screen.getAllByText('Match analysis').length).toBeGreaterThan(0)
+  expect(screen.getAllByText('Match Intelligence').length).toBeGreaterThan(0)
 })

@@ -5,13 +5,13 @@ import { cx } from '@/lib/cx'
 type Variant = 'primary' | 'secondary' | 'quiet' | 'danger'
 
 const base =
-  'inline-flex items-center justify-center gap-2 rounded-md text-sm font-semibold whitespace-nowrap transition-colors disabled:opacity-55'
-const sizes = { md: 'h-10 px-4 sm:h-9', sm: 'h-8 px-3' }
+  'inline-flex items-center justify-center gap-2 rounded-md text-sm font-semibold whitespace-nowrap transition-[background-color,border-color,color,box-shadow,transform] duration-150 active:not-disabled:translate-y-px disabled:opacity-50'
+const sizes = { md: 'h-10 px-4 sm:h-9.5', sm: 'h-8 px-3' }
 const variants: Record<Variant, string> = {
-  primary: 'bg-flag text-night hover:not-disabled:bg-[#ffe27a]',
-  secondary: 'border border-edge bg-raise text-ink hover:not-disabled:border-ink-3',
+  primary: 'bg-accent text-night hover:not-disabled:bg-accent-bright hover:not-disabled:shadow-[0_0_0_4px_rgb(185_245_106/0.14)]',
+  secondary: 'border border-edge bg-raise text-ink hover:not-disabled:border-ink-3 hover:not-disabled:bg-edge/45',
   quiet: 'text-ink-2 hover:not-disabled:bg-raise hover:not-disabled:text-ink',
-  danger: 'border border-loss text-ink hover:not-disabled:bg-loss/20',
+  danger: 'border border-loss/70 text-ink hover:not-disabled:border-loss hover:not-disabled:bg-loss/20',
 }
 
 interface Shared {

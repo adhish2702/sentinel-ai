@@ -5,17 +5,20 @@ import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Too
 import { api } from '@/api/endpoints'
 import { toApiError } from '@/api/error'
 import { isFinished, q } from '@/api/queries'
+import { Icon } from '@/app/icons'
 import { ChartWithTable } from '@/components/charts/ChartWithTable'
 import { AXIS, CURSOR, GRID, TooltipBox } from '@/components/charts/theme'
-import { Button, ButtonLink } from '@/components/ui/Button'
+import { Button } from '@/components/ui/Button'
 import { Segmented } from '@/components/ui/Controls'
 import { DataTable, type Column } from '@/components/ui/DataTable'
 import { ConfirmDialog } from '@/components/ui/Dialog'
-import { Page, Section } from '@/components/ui/Page'
+import { Page, Points, Problem, Section } from '@/components/ui/Page'
+import { Stat } from '@/components/ui/Stat'
 import { QueryView } from '@/components/ui/States'
 import { JobProgress } from '@/features/jobs/JobProgress'
 import { cx } from '@/lib/cx'
 import { fmtClock, fmtDuration, fmtInt, fmtNum, fmtPct, fmtStamp, sentence } from '@/lib/format'
+import { useSeriesMotion } from '@/lib/useMotion'
 import type { VideoAnalysis, VideoResult, VideoTrack } from '@/types/api'
 import { positionAt, scaler, segments, teamColor, teamName } from './positions'
 
@@ -45,27 +48,25 @@ export default function VideoPage() {
 
   return (
     <Page
-      title={job?.title ?? 'Video analysis'}
+      title={job?.title ?? 'Video Analysis'}
+      back={{ to: '/video', label: 'Video Analysis' }}
       intro={job && `Added ${fmtStamp(job.created_at)}`}
       actions={
-        job && (
-          <div className="flex gap-2">
-            <ButtonLink to="/video">All videos</ButtonLink>
-            {active ? (
-              <Button busy={cancel.isPending} onClick={() => cancel.mutate()}>
-                Cancel
-              </Button>
-            ) : (
-              <Button onClick={() => setRemoving(true)}>Delete</Button>
-            )}
-          </div>
-        )
+        job &&
+        (active ? (
+            <Button busy={cancel.isPending} onClick={() => cancel.mutate()}>
+              Cancel
+            </Button>
+          ) : (
+            <Button onClick={() => setRemoving(true)}>
+              <Icon name="trash" className="size-4" />
+              Delete
+            </Button>
+          ))
       }
     >
       {cancel.isError && (
-        <p role="alert" className="mb-4 border-l-2 border-loss pl-3 text-sm">
-          {toApiError(cancel.error).message}
-        </p>
+        <Problem className="mb-4">{toApiError(cancel.error).message}</Problem>
       )}
       <QueryView query={video} what="this video">
         {(data) => (data.job.status === 'succeeded' && data.job.result ? <Analysis data={data} result={data.job.result} /> : <Unfinished data={data} />)}
@@ -88,10 +89,24 @@ export default function VideoPage() {
 
 function Unfinished({ data }: { data: VideoAnalysis }) {
   return (
-    <div className="grid gap-8 lg:grid-cols-2">
-      <JobProgress job={data.job} />
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+      <section className="panel p-4 sm:p-5" aria-label="Processing">
+        <JobProgress job={data.job} />
+        {!isFinished(data.job.status) && (
+          <p className="mt-4 border-t border-line pt-4 text-sm text-ink-2">
+            The clip is read frame by frame. You can leave this page: the bell at the top tells you when it is done.
+          </p>
+        )}
+      </section>
       {data.media.source_video_url && (
-        <video controls muted preload="metadata" src={data.media.source_video_url} className="w-full rounded-md bg-black" aria-label="Uploaded clip" />
+        <video
+          controls
+          muted
+          preload="metadata"
+          src={data.media.source_video_url}
+          className="aspect-video w-full rounded-lg border border-line bg-black"
+          aria-label="Uploaded clip"
+        />
       )}
     </div>
   )
@@ -138,9 +153,9 @@ function Analysis({ data, result }: { data: VideoAnalysis; result: VideoResult }
   }
 
   return (
-    <div className="space-y-12">
-      <div className="grid gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-        <div>
+    <div className="space-y-4">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
+        <section className="panel p-3 sm:p-4" aria-label="Clip">
           <video
             ref={player}
             controls
@@ -164,13 +179,13 @@ function Analysis({ data, result }: { data: VideoAnalysis; result: VideoResult }
               ]}
             />
           )}
-        </div>
-        <div>
+        </section>
+        <Section title="What was found">
           <dl className="grid grid-cols-2 gap-x-6 gap-y-5">
-            <Fact value={fmtNum(summary.mean_players_per_frame, 1)} label="People in the average frame" />
-            <Fact value={fmtPct(summary.ball_detected_pct, 0)} label="Frames with the ball found" />
-            <Fact value={fmtInt(summary.tracks)} label="Tracks" note="Not the same as players: see below" />
-            <Fact value={fmtDuration(video.duration_seconds)} label="Length" note={`${video.width} × ${video.height}, ${fmtNum(video.fps, 0)} frames a second`} />
+            <Stat value={fmtNum(summary.mean_players_per_frame, 1)} label="People in the average frame" />
+            <Stat value={fmtPct(summary.ball_detected_pct, 0)} label="Frames with the ball found" />
+            <Stat value={fmtInt(summary.tracks)} label="Tracks" note="Not the same as players: see below" />
+            <Stat value={fmtDuration(video.duration_seconds)} label="Length" note={`${video.width} × ${video.height}, ${fmtNum(video.fps, 0)} frames a second`} />
           </dl>
           <div className="mt-6 border-t border-line pt-4">
             <h3>Teams by kit colour</h3>
@@ -192,14 +207,17 @@ function Analysis({ data, result }: { data: VideoAnalysis; result: VideoResult }
             {processing.model.replace('.pt', '')} with {processing.tracker}, {fmtInt(processing.frames_processed)} frames in {fmtDuration(processing.seconds)} on the{' '}
             {processing.device.startsWith('cuda') ? 'GPU' : 'CPU'}.
           </p>
-        </div>
+        </Section>
       </div>
 
-      <Section title="Positions" note={
+      <Section
+        title="Positions"
+        note={
           result.coordinates.space === 'pitch'
             ? result.coordinates.note
             : 'The part of the picture where players moved, with camera movement taken out. This is the view of the camera, not a map of the pitch.'
-        }>
+        }
+      >
         <Positions result={result} time={time} picked={picked} />
       </Section>
 
@@ -207,15 +225,22 @@ function Analysis({ data, result }: { data: VideoAnalysis; result: VideoResult }
         <Timeline result={result} time={time} onSeek={seek} />
       </Section>
 
-      <div className="grid gap-x-10 gap-y-12 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <Section title="Tracks" note={`Each track follows one person for as long as they stay in sight. Select one to draw its path. Distances are in ${result.coordinates.distance_units ?? result.coordinates.units}.`}>
-          <Tracks tracks={result.tracks} picked={picked} onPick={(track) => {
-            const next = track.id === picked ? null : track.id
-            setPicked(next)
-            if (next !== null) seek(track.first_seconds)
-          }} />
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <Section
+          title="Tracks"
+          note={`Each track follows one person for as long as they stay in sight. Select one to draw its path. Distances are in ${result.coordinates.distance_units ?? result.coordinates.units}.`}
+        >
+          <Tracks
+            tracks={result.tracks}
+            picked={picked}
+            onPick={(track) => {
+              const next = track.id === picked ? null : track.id
+              setPicked(next)
+              if (next !== null) seek(track.first_seconds)
+            }}
+          />
         </Section>
-        <div className="space-y-10">
+        <div className="space-y-4">
           {result.teams.map((team) => {
             const grid = result.team_heatmaps[String(team.id)]
             return (
@@ -230,24 +255,8 @@ function Analysis({ data, result }: { data: VideoAnalysis; result: VideoResult }
       </div>
 
       <Section title="What this cannot tell you">
-        <ul className="max-w-[80ch] list-disc space-y-1.5 pl-5 text-sm text-ink-2">
-          {result.limitations.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
+        <Points lines={result.limitations} />
       </Section>
-    </div>
-  )
-}
-
-function Fact({ value, label, note }: { value: string; label: string; note?: string }) {
-  return (
-    <div className="flex flex-col">
-      <dt className="text-xs text-ink-2">
-        {label}
-        {note && <span className="block text-ink-3">{note}</span>}
-      </dt>
-      <dd className="order-first text-2xl font-semibold tracking-tight">{value}</dd>
     </div>
   )
 }
@@ -269,18 +278,18 @@ function Positions({ result, time, picked }: { result: VideoResult; time: number
   const chosen = result.tracks.find((track) => track.id === picked)
   return (
     <figure>
-      <svg viewBox={`0 0 ${W} ${height}`} className="w-full rounded-md bg-sheet" role="img" aria-label={`${seen.length} people in view at ${fmtClock(time)}`}>
+      <svg viewBox={`0 0 ${W} ${height}`} className="w-full rounded-md border border-line bg-pitch" role="img" aria-label={`${seen.length} people in view at ${fmtClock(time)}`}>
         {onPitch && <path d={`M${W / 2} 0V${height}`} stroke="var(--color-edge)" strokeWidth="2" />}
         {chosen &&
           segments(chosen.path).map((part, index) => {
             const points = part.map((point) => at(place(point)))
             return points.length > 1 ? (
-              <polyline key={index} points={points.map((p) => `${p.cx},${p.cy}`).join(' ')} fill="none" stroke="var(--color-flag)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+              <polyline key={index} points={points.map((p) => `${p.cx},${p.cy}`).join(' ')} fill="none" stroke="var(--color-accent)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
             ) : null
           })}
         {seen.map(({ track, cx: x, cy: y }) => (
           <g key={track.id}>
-            <circle cx={x} cy={y} r={track.id === picked ? 13 : 10} fill={teamColor(track.team)} stroke={track.id === picked ? 'var(--color-flag)' : 'var(--color-sheet)'} strokeWidth="3" />
+            <circle cx={x} cy={y} r={track.id === picked ? 13 : 10} fill={teamColor(track.team)} stroke={track.id === picked ? 'var(--color-accent)' : 'var(--color-pitch)'} strokeWidth="3" />
             <text x={x} y={y - 16} textAnchor="middle" fontSize="15" className="hidden fill-ink-2 sm:block">
               {track.id}
             </text>
@@ -297,7 +306,7 @@ function Positions({ result, time, picked }: { result: VideoResult; time: number
         ))}
         <Key color={teamColor(null)}>Other people</Key>
         <Key color="var(--color-ink)">Ball, when found</Key>
-        {chosen && <Key color="var(--color-flag)">Path of track {chosen.id}</Key>}
+        {chosen && <Key color="var(--color-accent)">Path of track {chosen.id}</Key>}
       </figcaption>
     </figure>
   )
@@ -314,6 +323,7 @@ function Key({ color, children }: { color: string; children: React.ReactNode }) 
 
 function Timeline({ result, time, onSeek }: { result: VideoResult; time: number; onSeek: (t: number) => void }) {
   const data = result.detections_timeline
+  const motion = useSeriesMotion()
   return (
     <ChartWithTable
       label="Number of people found in each moment of the clip"
@@ -335,7 +345,7 @@ function Timeline({ result, time, onSeek }: { result: VideoResult; time: number;
             <CartesianGrid {...GRID} />
             <XAxis {...AXIS} dataKey="t" type="number" domain={[0, result.video.duration_seconds]} tickFormatter={fmtClock} tickCount={8} />
             <YAxis {...AXIS} axisLine={false} allowDecimals={false} domain={[0, 'auto']} />
-            <ReferenceLine x={time} stroke="var(--color-flag)" strokeWidth={2} />
+            <ReferenceLine x={time} stroke="var(--color-accent)" strokeWidth={2} />
             <Tooltip
               cursor={CURSOR}
               isAnimationActive={false}
@@ -352,7 +362,7 @@ function Timeline({ result, time, onSeek }: { result: VideoResult; time: number;
                 ) : null
               }}
             />
-            <Line dataKey="players" stroke="var(--color-ink)" strokeWidth={2} dot={false} isAnimationActive={false} type="linear" />
+            <Line dataKey="players" stroke="var(--color-cyan)" strokeWidth={2} dot={false} type="linear" {...motion} />
           </LineChart>
         </ResponsiveContainer>
       </div>
@@ -375,7 +385,7 @@ function Tracks({ tracks, picked, onPick }: { tracks: VideoTrack[]; picked: numb
       header: 'Track',
       sort: (row) => row.id,
       cell: (row) => (
-        <button type="button" aria-pressed={row.id === picked} onClick={() => onPick(row)} className={cx('py-1.5 pr-3 hover:underline', row.id === picked && 'font-semibold')}>
+        <button type="button" aria-pressed={row.id === picked} onClick={() => onPick(row)} className={cx('py-1.5 pr-3 font-medium hover:text-accent', row.id === picked && 'text-accent')}>
           {row.id}
         </button>
       ),
@@ -410,12 +420,12 @@ function HeatGrid({ grid, color, label }: { grid: number[][]; color: string; lab
   const total = grid.flat().reduce((sum, value) => sum + value, 0) || 1
   const rows = grid[0]?.length ?? 0
   return (
-    <div role="img" aria-label={label} className="grid gap-px overflow-hidden rounded-md bg-night" style={{ gridTemplateColumns: `repeat(${grid.length}, minmax(0, 1fr))` }}>
+    <div role="img" aria-label={label} className="grid gap-px overflow-hidden rounded-md border border-line bg-line" style={{ gridTemplateColumns: `repeat(${grid.length}, minmax(0, 1fr))` }}>
       {Array.from({ length: rows }, (_, y) =>
         grid.map((column, x) => {
           const value = column[y] ?? 0
           return (
-            <span key={`${x}-${y}`} title={`${((value / total) * 100).toFixed(1)}% of the time`} className="h-5 bg-sheet sm:h-6">
+            <span key={`${x}-${y}`} title={`${((value / total) * 100).toFixed(1)}% of the time`} className="h-5 bg-deck sm:h-6">
               <span className="block size-full" style={{ background: color, opacity: (value / peak) ** 0.8 }} />
             </span>
           )

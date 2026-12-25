@@ -1,7 +1,8 @@
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartWithTable } from '@/components/charts/ChartWithTable'
-import { AXIS, CURSOR, GRID, TooltipBox } from '@/components/charts/theme'
+import { AXIS, CURSOR, GRID, RING, TooltipBox } from '@/components/charts/theme'
 import { fmtDate, fmtInt } from '@/lib/format'
+import { useSeriesMotion } from '@/lib/useMotion'
 import type { EloPoint } from '@/types/api'
 
 /** The last rating of each season, for the table behind the chart. */
@@ -17,6 +18,7 @@ function seasonEnds(points: EloPoint[]) {
 
 export function EloChart({ points, team }: { points: EloPoint[]; team: string }) {
   const data = points.map((point) => ({ t: Date.parse(point.date), elo: point.elo }))
+  const motion = useSeriesMotion()
   const step = 50
   const low = Math.floor(Math.min(...points.map((point) => point.elo)) / step) * step
   const high = Math.ceil(Math.max(...points.map((point) => point.elo)) / step) * step
@@ -29,7 +31,7 @@ export function EloChart({ points, team }: { points: EloPoint[]; team: string })
       columns={['Season', 'Last match', 'Rating']}
       rows={seasonEnds(points).map(([season, point]) => [season, fmtDate(point.date), fmtInt(point.elo)])}
     >
-      <div className="h-60">
+      <div className="h-72 xl:h-88">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: -8 }} accessibilityLayer>
             <CartesianGrid {...GRID} />
@@ -43,7 +45,7 @@ export function EloChart({ points, team }: { points: EloPoint[]; team: string })
               minTickGap={26}
             />
             <YAxis {...AXIS} axisLine={false} domain={[low, high]} ticks={ticks} tickFormatter={(value: number) => fmtInt(value)} />
-            <ReferenceLine y={1500} stroke="var(--color-edge)" strokeDasharray="3 4" ifOverflow="hidden" />
+            <ReferenceLine y={1500} stroke="var(--color-rim)" strokeDasharray="4 4" ifOverflow="hidden" />
             <Tooltip
               cursor={CURSOR}
               isAnimationActive={false}
@@ -56,11 +58,11 @@ export function EloChart({ points, team }: { points: EloPoint[]; team: string })
             />
             <Line
               dataKey="elo"
-              stroke="var(--color-ink)"
+              stroke="var(--color-cyan)"
               strokeWidth={2}
               dot={false}
-              activeDot={{ r: 4.5, fill: 'var(--color-ink)', stroke: 'var(--color-night)', strokeWidth: 2 }}
-              isAnimationActive={false}
+              activeDot={{ r: 5, fill: 'var(--color-cyan)', ...RING }}
+              {...motion}
             />
           </LineChart>
         </ResponsiveContainer>

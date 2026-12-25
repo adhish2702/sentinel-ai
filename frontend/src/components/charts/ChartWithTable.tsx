@@ -34,7 +34,7 @@ export function ChartWithTable({
                       key={column}
                       scope="col"
                       className={cx(
-                        'sticky top-0 border-b border-edge bg-night py-1.5 pr-4 font-medium text-ink-2',
+                        'sticky top-0 border-b border-edge bg-sheet py-1.5 pr-4 text-xs font-medium text-ink-2',
                         index === 0 ? 'text-left' : 'text-right',
                       )}
                     >
@@ -62,14 +62,14 @@ export function ChartWithTable({
           </div>
         )}
       </div>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">{!asTable && controls}</div>
         <button
           type="button"
           aria-controls={id}
           aria-pressed={asTable}
           onClick={() => setAsTable((value) => !value)}
-          className="py-1 text-xs text-ink-2 link"
+          className="ml-auto py-1 text-xs link"
         >
           {asTable ? 'Show the chart' : 'Show as a table'}
         </button>

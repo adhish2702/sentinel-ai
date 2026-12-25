@@ -40,7 +40,7 @@ function RangeCell({ value, low, high, text }: { value: number; low: number; hig
       <span className="leading-4">{text}</span>
       <span aria-hidden="true" className="relative h-[3px] rounded-full bg-line">
         <span
-          className="absolute top-1/2 size-[7px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink"
+          className="absolute top-1/2 size-[7px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-cyan"
           style={{ left: `${share * 100}%` }}
         />
       </span>

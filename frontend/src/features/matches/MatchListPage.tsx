@@ -13,6 +13,7 @@ import { cx } from '@/lib/cx'
 import { fmtDate, fmtNum, fmtSeason } from '@/lib/format'
 import { useUrlState } from '@/lib/urlState'
 import type { MatchRow } from '@/types/api'
+import { Score } from './MatchLine'
 
 const PAGE_SIZE = 25
 
@@ -45,15 +46,19 @@ export default function MatchListPage() {
       key: 'match',
       header: 'Match',
       cell: (row) => (
-        <Link to={`/matches/${row.id}`} className="inline-flex items-center gap-2.5 rowlink">
-          <span className={cx(row.result === 'A' && 'font-normal text-ink-2')}>{row.home_team.name}</span>
-          <span className="rounded-sm bg-raise px-1.5 leading-6">
-            {row.home_goals}
-            <span aria-hidden="true" className="px-1 text-ink-3">–</span>
-            <span className="sr-only"> to </span>
-            {row.away_goals}
+        <Link to={`/matches/${row.id}`} className="rowlink">
+          <span className="hidden grid-cols-[minmax(0,11.5rem)_auto_minmax(0,11.5rem)] items-center gap-2.5 md:inline-grid">
+            <span className={cx('truncate text-right', row.result !== 'H' && 'font-normal text-ink-2')}>{row.home_team.name}</span>
+            <Score home={row.home_goals} away={row.away_goals} />
+            <span className={cx('truncate', row.result !== 'A' && 'font-normal text-ink-2')}>{row.away_team.name}</span>
           </span>
-          <span className={cx(row.result === 'H' && 'font-normal text-ink-2')}>{row.away_team.name}</span>
+          {/* A phone has no room for both names on one line. */}
+          <span className="grid w-42 grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 py-1.5 md:hidden">
+            <span className={cx('truncate', row.result !== 'H' && 'font-normal text-ink-2')}>{row.home_team.name}</span>
+            <span className="tnum">{row.home_goals}</span>
+            <span className={cx('truncate', row.result !== 'A' && 'font-normal text-ink-2')}>{row.away_team.name}</span>
+            <span className="tnum">{row.away_goals}</span>
+          </span>
         </Link>
       ),
     },
@@ -75,7 +80,7 @@ export default function MatchListPage() {
 
   return (
     <Page
-      title="Match analysis"
+      title="Match Intelligence"
       intro="Every result since 2010/11. Matches from 2015/16 in four leagues also carry shots, passes and touches."
     >
       <FilterBar
@@ -83,7 +88,7 @@ export default function MatchListPage() {
       >
         <Select
           label="League"
-          className="w-full sm:w-44"
+          className="w-[calc(50%-0.375rem)] sm:w-44"
           value={league?.toString() ?? ''}
           onChange={(value) => url.set({ league: value, team: null })}
           options={[
@@ -93,7 +98,7 @@ export default function MatchListPage() {
         />
         <Select
           label="Season"
-          className="w-full sm:w-40"
+          className="w-[calc(50%-0.375rem)] sm:w-40"
           value={season ?? ''}
           onChange={(value) => url.set({ season: value })}
           options={[
@@ -121,26 +126,28 @@ export default function MatchListPage() {
         <Checkbox label="With event data only" checked={events} onChange={(value) => url.set({ events: value ? 1 : null })} />
       </FilterBar>
 
-      <QueryView
-        query={matches}
-        what="matches"
-        skeleton={<SkeletonRows rows={PAGE_SIZE} />}
-        isEmpty={(data) => data.items.length === 0}
-        empty={
-          <Empty title="No matches fit these filters">
-            {events && season && season !== '2015/2016'
-              ? 'Event data covers 2015/16 only. Clear the season or the event filter.'
-              : 'Clear a filter to see more.'}
-          </Empty>
-        }
-      >
-        {(data) => (
-          <>
-            <DataTable caption="Matches" columns={columns} rows={data.items} rowKey={(row) => row.id} />
-            <Pagination page={data.page} pageSize={data.page_size} total={data.total} noun="matches" onPage={(next) => url.set({ page: next })} />
-          </>
-        )}
-      </QueryView>
+      <div className="panel px-4 pt-2 pb-4 sm:px-5">
+        <QueryView
+          query={matches}
+          what="matches"
+          skeleton={<SkeletonRows rows={PAGE_SIZE} />}
+          isEmpty={(data) => data.items.length === 0}
+          empty={
+            <Empty icon="matches" title="No matches fit these filters">
+              {events && season && season !== '2015/2016'
+                ? 'Event data covers 2015/16 only. Clear the season or the event filter.'
+                : 'Clear a filter to see more.'}
+            </Empty>
+          }
+        >
+          {(data) => (
+            <>
+              <DataTable caption="Matches" columns={columns} rows={data.items} rowKey={(row) => row.id} />
+              <Pagination page={data.page} pageSize={data.page_size} total={data.total} noun="matches" onPage={(next) => url.set({ page: next })} />
+            </>
+          )}
+        </QueryView>
+      </div>
     </Page>
   )
 }

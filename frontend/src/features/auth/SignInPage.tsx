@@ -7,7 +7,7 @@ import { toApiError } from '@/api/error'
 import { tokenStore } from '@/api/token'
 import { Button } from '@/components/ui/Button'
 import { TextField } from '@/components/ui/Controls'
-import { Notice } from '@/components/ui/Page'
+import { Notice, Problem } from '@/components/ui/Page'
 import { safeNext } from '@/lib/urlState'
 import { AuthLayout } from './AuthLayout'
 
@@ -46,7 +46,7 @@ export default function SignInPage() {
     >
       {tokenStore.endedBecause() === 'expired' && (
         <div className="mb-5">
-          <Notice tone="flag">Your session ended. Sign in to go back to where you were.</Notice>
+          <Notice tone="warn">Your session ended. Sign in to go back to where you were.</Notice>
         </div>
       )}
       <form onSubmit={submit} className="space-y-4">
@@ -59,12 +59,8 @@ export default function SignInPage() {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
-        {problem && (
-          <p role="alert" className="border-l-2 border-loss pl-3 text-sm">
-            {problem.message}
-          </p>
-        )}
-        <Button type="submit" variant="primary" className="w-full" busy={login.isPending}>
+        {problem && <Problem>{problem.message}</Problem>}
+        <Button type="submit" variant="primary" className="w-full sm:h-11" busy={login.isPending}>
           Sign in
         </Button>
       </form>

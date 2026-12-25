@@ -1,27 +1,39 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
+import { Icon } from '@/app/icons'
 
+type Tone = 'good' | 'bad'
 interface Toast {
   id: number
   text: string
+  tone: Tone
 }
-const ToastContext = createContext<(text: string) => void>(() => undefined)
+const ToastContext = createContext<(text: string, tone?: Tone) => void>(() => undefined)
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<Toast[]>([])
-  const push = useCallback((text: string) => {
-    const id = Date.now() + Math.random()
-    setItems((current) => [...current.slice(-2), { id, text }])
-    window.setTimeout(() => setItems((current) => current.filter((item) => item.id !== id)), 5000)
-  }, [])
-  const value = useMemo(() => push, [push])
+  const drop = useCallback((id: number) => setItems((current) => current.filter((item) => item.id !== id)), [])
+  const push = useCallback(
+    (text: string, tone: Tone = 'good') => {
+      const id = Date.now() + Math.random()
+      setItems((current) => [...current.slice(-2), { id, text, tone }])
+      window.setTimeout(() => drop(id), 5000)
+    },
+    [drop],
+  )
   return (
-    <ToastContext.Provider value={value}>
+    <ToastContext.Provider value={push}>
       {children}
-      <div role="status" aria-live="polite" className="fixed inset-x-4 bottom-4 z-50 flex flex-col items-center gap-2 sm:left-auto sm:items-end">
+      <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex flex-col items-center gap-2 sm:left-auto sm:items-end">
         {items.map((item) => (
-          <p key={item.id} className="max-w-sm rounded-md border-l-2 border-flag bg-raise px-4 py-3 text-sm shadow-[0_12px_32px_rgb(0_0_0/0.5)]">
-            {item.text}
-          </p>
+          <div key={item.id} className="pointer-events-auto flex max-w-sm animate-toast items-start gap-3 float px-4 py-3 text-sm">
+            <span className={item.tone === 'good' ? 'mt-0.5 text-accent' : 'mt-0.5 text-loss'}>
+              <Icon name={item.tone === 'good' ? 'check' : 'alert'} />
+            </span>
+            <p>{item.text}</p>
+            <button type="button" aria-label="Dismiss" onClick={() => drop(item.id)} className="-mr-1 rounded-sm p-0.5 text-ink-3 transition-colors hover:text-ink">
+              <Icon name="close" className="size-3.5" />
+            </button>
+          </div>
         ))}
       </div>
     </ToastContext.Provider>

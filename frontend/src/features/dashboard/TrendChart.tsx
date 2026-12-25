@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartWithTable } from '@/components/charts/ChartWithTable'
-import { AXIS, CURSOR, GRID, TooltipBox } from '@/components/charts/theme'
+import { AXIS, CURSOR, GRID, RING, TooltipBox } from '@/components/charts/theme'
 import { Select } from '@/components/ui/Controls'
 import { cx } from '@/lib/cx'
 import { fmtNum, fmtPct, fmtSeason } from '@/lib/format'
+import { useSeriesMotion } from '@/lib/useMotion'
 import type { TrendPoint } from '@/types/api'
 
 const METRICS = {
@@ -17,19 +18,17 @@ const METRICS = {
 } as const
 type Metric = keyof typeof METRICS
 
-/** One line per league in grey, the league in question in full ink. Identity comes from labels, not hues. */
+/** One line per league in grey, the league in question in cyan. Identity comes from labels, not hues. */
 export function TrendChart({
   points,
   highlighted,
   metric,
   onMetric,
-  note,
 }: {
   points: TrendPoint[]
   highlighted?: number
   metric: string
   onMetric: (metric: string) => void
-  note?: string
 }) {
   const key: Metric = metric in METRICS ? (metric as Metric) : 'goals_per_match'
   const [picked, setPicked] = useState<number | undefined>()
@@ -42,6 +41,7 @@ export function TrendChart({
     return row
   })
   const { format, label } = METRICS[key]
+  const motion = useSeriesMotion()
 
   return (
     <ChartWithTable
@@ -58,7 +58,7 @@ export function TrendChart({
               onClick={() => setPicked(id)}
               className={cx('inline-flex items-center gap-2 py-1 text-xs', id === lead ? 'font-semibold text-ink' : 'text-ink-2 hover:text-ink')}
             >
-              <span aria-hidden="true" className={cx('w-4 rounded-full', id === lead ? 'h-[3px] bg-ink' : 'h-0.5 bg-edge')} />
+              <span aria-hidden="true" className={cx('w-4 rounded-full', id === lead ? 'h-[3px] bg-cyan' : 'h-0.5 bg-edge')} />
               {name}
             </button>
           ))}
@@ -74,7 +74,6 @@ export function TrendChart({
           onChange={onMetric}
           options={Object.entries(METRICS).map(([value, { label: text }]) => ({ value, label: text }))}
         />
-        {note && <p className="text-xs text-ink-3">{note}</p>}
       </div>
       <div className="h-64">
         <ResponsiveContainer width="100%" height="100%">
@@ -110,11 +109,11 @@ export function TrendChart({
                   key={id}
                   dataKey={String(id)}
                   name={name}
-                  stroke={id === lead ? 'var(--color-ink)' : 'var(--color-edge)'}
+                  stroke={id === lead ? 'var(--color-cyan)' : 'var(--color-edge)'}
                   strokeWidth={id === lead ? 2.5 : 1.5}
                   dot={false}
-                  activeDot={id === lead ? { r: 4.5, fill: 'var(--color-ink)', stroke: 'var(--color-night)', strokeWidth: 2 } : false}
-                  isAnimationActive={false}
+                  activeDot={id === lead ? { r: 5, fill: 'var(--color-cyan)', ...RING } : false}
+                  {...motion}
                   connectNulls
                 />
               ))}

@@ -3,10 +3,12 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useReference } from '@/app/preferences'
 import { q } from '@/api/queries'
+import { Icon } from '@/app/icons'
 import { FilterBar, Segmented, Select } from '@/components/ui/Controls'
 import { PositionMark } from '@/components/ui/Marks'
 import { Page, Section } from '@/components/ui/Page'
-import { Empty, QueryView, SkeletonRows } from '@/components/ui/States'
+import { Dial, Monogram } from '@/components/ui/Stat'
+import { Empty, QueryView, Skeleton, SkeletonRows } from '@/components/ui/States'
 import { cx } from '@/lib/cx'
 import { fmtInt, fmtNum, unitLabel, fmtMetric } from '@/lib/format'
 import { useDebounced } from '@/lib/useDebounced'
@@ -28,7 +30,7 @@ export default function ScoutingPage() {
   const view = url.text('view') === 'hidden' ? 'hidden' : 'rank'
   return (
     <Page
-      title="Scouting"
+      title="Scouting Centre"
       intro={
         view === 'rank'
           ? 'Decide what matters and how much. Every player with 900 minutes is ranked by the weighted average of their percentiles.'
@@ -46,7 +48,7 @@ export default function ScoutingPage() {
         />
       }
     >
-      {!filters ? <SkeletonRows rows={14} /> : view === 'rank' ? <Ranking filters={filters} /> : <HiddenValue filters={filters} />}
+      {!filters ? <Skeleton className="h-96 rounded-lg" /> : view === 'rank' ? <Ranking filters={filters} /> : <HiddenValue filters={filters} />}
     </Page>
   )
 }
@@ -61,7 +63,7 @@ function LeagueSelect({ filters, value, onChange }: { filters: Filters; value?: 
   return (
     <Select
       label="League"
-      className="w-full sm:w-44"
+      className="w-[calc(50%-0.375rem)] sm:w-44"
       value={value?.toString() ?? ''}
       onChange={onChange}
       options={[
@@ -131,7 +133,7 @@ function Ranking({ filters }: { filters: Filters }) {
         <LeagueSelect filters={filters} value={league} onChange={(value) => set({ league: value })} />
         <Select
           label="Minutes"
-          className="w-full sm:w-40"
+          className="w-[calc(50%-0.375rem)] sm:w-40"
           value={String(minutes)}
           onChange={(value) => set({ minutes: value === '900' ? null : value })}
           options={[
@@ -142,9 +144,9 @@ function Ranking({ filters }: { filters: Filters }) {
         />
       </FilterBar>
 
-      <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[19rem_minmax(0,1fr)]">
-        <Section title="What matters" note="0 ignores a measure, 5 counts most. Fewer turnovers or fouls count as better.">
-          <ul className="space-y-3">
+      <div className="grid items-start gap-4 lg:grid-cols-[19rem_minmax(0,1fr)]">
+        <Section title="What matters" className="lg:sticky lg:top-20" note="0 ignores a measure, 5 counts most. Fewer turnovers or fouls count as better.">
+          <ul className="space-y-3.5">
             {chosen.map((metric) => (
               <WeightSlider
                 key={metric.key}
@@ -204,13 +206,19 @@ function WeightSlider({
 }) {
   return (
     <li>
-      <div className="flex items-baseline justify-between gap-3 text-sm">
+      <div className="flex items-center justify-between gap-3 text-sm">
         <span title={metric.description}>{metric.label}</span>
-        <span className="flex items-baseline gap-3">
-          <button type="button" onClick={onRemove} className="text-xs text-ink-3 link">
-            Remove<span className="sr-only"> {metric.label}</span>
+        <span className="flex items-center gap-1.5">
+          <span className={cx('tnum w-7 text-right font-semibold', value > 0 ? 'text-accent' : 'text-ink-3')}>{value}</span>
+          <button
+            type="button"
+            onClick={onRemove}
+            aria-label={`Remove ${metric.label}`}
+            title="Remove"
+            className="grid size-6 place-items-center rounded-md text-ink-3 transition-colors hover:bg-raise hover:text-ink"
+          >
+            <Icon name="close" className="size-3.5" />
           </button>
-          <span className="tnum w-7 text-right font-semibold">{value}</span>
         </span>
       </div>
       <input
@@ -220,6 +228,7 @@ function WeightSlider({
         max={5}
         step={0.5}
         value={value}
+        style={{ '--fill': `${(value / 5) * 100}%` } as React.CSSProperties}
         aria-label={`Weight of ${metric.label}`}
         onChange={(event) => onChange(Number(event.target.value))}
       />
@@ -249,32 +258,34 @@ function RankedList({ rows, metrics }: { rows: RankedPlayer[]; metrics: MetricIn
         const parts = [...row.contributions].sort((a, b) => b.contribution - a.contribution)
         const expanded = open === row.player.id
         return (
-          <li key={row.player.id} className="border-b border-line py-2">
-            <div className="grid grid-cols-[1.75rem_minmax(0,1.1fr)_minmax(0,1fr)_3rem] items-center gap-3 text-sm">
-              <span className="tnum text-right text-ink-3">{row.rank}</span>
+          <li key={row.player.id} className="border-b border-line py-2 last:border-b-0">
+            <div className="grid grid-cols-[1.5rem_minmax(0,1.3fr)_minmax(0,1fr)_3rem] items-center gap-3 text-sm sm:grid-cols-[1.75rem_2.5rem_minmax(0,1.1fr)_minmax(0,1.3fr)_3.25rem]">
+              <span className={cx('display text-right text-base tnum', row.rank <= 3 ? 'text-accent' : 'text-ink-3')}>{row.rank}</span>
+              <Monogram name={row.player.name} className="size-10 text-sm max-sm:hidden" />
               <PlayerLine player={row.player} />
               <button
                 type="button"
                 aria-expanded={expanded}
                 aria-label={`Parts of the score of ${row.player.name}`}
                 onClick={() => setOpen(expanded ? null : row.player.id)}
-                className="group flex h-9 items-center"
+                className="group flex h-9 items-center gap-2 rounded-md"
               >
-                <span className="flex h-3 w-full gap-[2px]">
+                <span className="flex h-3 flex-1 gap-[2px] overflow-hidden rounded-[4px] bg-raise">
                   {parts.map((part, index) => (
                     <span
                       key={part.metric}
                       title={`${part.label}: percentile ${fmtNum(part.percentile, 0)}, ${fmtNum(part.contribution, 1)} points`}
-                      className={cx('h-full first:rounded-l-[2px] last:rounded-r-[2px]', index % 2 ? 'bg-ink-3' : 'bg-ink-2', 'group-hover:bg-ink')}
+                      className={cx('h-full transition-colors group-hover:bg-cyan', index % 2 ? 'bg-home/70' : 'bg-home')}
                       style={{ width: `${Math.max(0, part.contribution)}%` }}
                     />
                   ))}
                 </span>
+                <Icon name="down" className={cx('size-3.5 shrink-0 text-ink-3 transition-transform group-hover:text-ink', expanded && 'rotate-180')} />
               </button>
-              <span className="tnum text-right text-base font-bold">{fmtNum(row.score, 1)}</span>
+              <span className="display text-right text-lg tnum">{fmtNum(row.score, 1)}</span>
             </div>
             {expanded && (
-              <table className="mt-2 ml-10 w-[calc(100%-2.5rem)] text-sm">
+              <table className="mt-2 mb-2 ml-8 w-[calc(100%-2rem)] text-sm sm:ml-13 sm:w-[calc(100%-3.25rem)]">
                 <caption className="sr-only">Parts of the score of {row.player.name}</caption>
                 <thead>
                   <tr className="text-xs text-ink-2">
@@ -318,7 +329,7 @@ function HiddenValue({ filters }: { filters: Filters }) {
       <FilterBar>
         <Select
           label="Position"
-          className="w-full sm:w-44"
+          className="w-[calc(50%-0.375rem)] sm:w-44"
           value={position ?? ''}
           onChange={(value) => url.set({ position: value, w: null })}
           options={[{ value: '', label: 'All positions' }, ...POSITIONS]}
@@ -337,20 +348,25 @@ function HiddenValue({ filters }: { filters: Filters }) {
           empty={<Empty title="No players match" />}
         >
           {(rows) => (
-            <ol className="gap-x-10 xl:columns-2">
+            <ol className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
               {rows.map((row, index) => (
-                <li key={row.player.id} className="grid break-inside-avoid grid-cols-[1.75rem_minmax(0,1fr)_auto] gap-x-3 border-b border-line py-3 text-sm">
-                  <span className="tnum text-right text-ink-3">{index + 1}</span>
-                  <PlayerLine player={row.player} />
-                  <span className="text-right">
-                    <span className="tnum block text-lg leading-5 font-bold">{fmtNum(row.index, 0)}</span>
-                    <span className="tnum text-xs text-ink-3">
-                      score {fmtNum(row.player.performance_score, 0)}, {fmtInt(row.player.minutes)} min
-                    </span>
-                  </span>
-                  <ul className="col-start-2 col-end-4 mt-1.5 space-y-0.5 text-xs text-ink-2">
+                <li key={row.player.id} className="flex flex-col gap-3 rounded-md border border-line bg-deck/60 p-4 text-sm">
+                  <div className="flex items-start gap-3">
+                    <span className={cx('display w-6 pt-0.5 text-right text-base tnum', index < 3 ? 'text-accent' : 'text-ink-3')}>{index + 1}</span>
+                    <div className="min-w-0 flex-1">
+                      <PlayerLine player={row.player} />
+                      <p className="mt-0.5 tnum text-xs text-ink-3">
+                        Performance score {fmtNum(row.player.performance_score, 0)} in {fmtInt(row.player.minutes)} minutes
+                      </p>
+                    </div>
+                    <Dial className="size-14 text-base" value={row.index / 100} label={`Hidden value ${fmtNum(row.index, 0)} of 100`} text={fmtNum(row.index, 0)} />
+                  </div>
+                  <ul className="space-y-1.5 border-t border-line pt-3 text-xs text-ink-2">
                     {row.reasons.slice(0, 3).map((reason) => (
-                      <li key={reason}>{reason}</li>
+                      <li key={reason} className="flex gap-2">
+                        <Icon name="insight" className="mt-px size-3.5 shrink-0 text-cyan" />
+                        {reason}
+                      </li>
                     ))}
                   </ul>
                 </li>

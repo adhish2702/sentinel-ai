@@ -14,7 +14,7 @@ function CiteButton({ id, onOpen }: { id: string; onOpen: () => void }) {
       type="button"
       onClick={onOpen}
       aria-label={`Open source ${id}`}
-      className="mx-0.5 rounded-sm bg-raise px-1 align-[0.1em] text-[0.72em] leading-4 font-semibold text-ink-2 hover:bg-flag hover:text-night"
+      className="mx-0.5 rounded-sm bg-raise px-1 align-[0.1em] text-[0.72em] leading-4 font-semibold text-ink-2 transition-colors hover:bg-cyan hover:text-night"
     >
       {id}
     </button>
@@ -89,12 +89,12 @@ export function SourceDialog({ source, onClose }: { source: SourceRef; onClose: 
 }
 
 /** Markdown with working citations, plus the list of sources. Shared by reports and the AI analyst. */
-export function CitedText({ content, sources, footer }: { content: string; sources: SourceRef[]; footer?: ReactNode }) {
+export function CitedText({ content, sources, footer, wide }: { content: string; sources: SourceRef[]; footer?: ReactNode; wide?: boolean }) {
   const [open, setOpen] = useState<SourceRef | null>(null)
   const byId = new Map(sources.map((source) => [source.id, source]))
   return (
     <>
-      <div className="prose-report">
+      <div className={cx('prose-report', wide && 'prose-wide')}>
         <Markdown
           text={content}
           cite={(id, key) => {
@@ -104,11 +104,15 @@ export function CitedText({ content, sources, footer }: { content: string; sourc
         />
       </div>
       {sources.length > 0 && (
-        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2" aria-label="Sources">
+        <ul className="mt-4 flex flex-wrap gap-1.5 border-t border-line pt-3 text-xs" aria-label="Sources">
           {sources.map((source) => (
             <li key={source.id}>
-              <button type="button" onClick={() => setOpen(source)} className="py-0.5 text-left link">
-                {source.id} {source.title}
+              <button
+                type="button"
+                onClick={() => setOpen(source)}
+                className="flex items-baseline gap-1.5 rounded-md border border-line bg-raise/60 px-2 py-1 text-left text-ink-2 transition-colors hover:border-rim hover:text-ink"
+              >
+                <span className="font-semibold text-cyan">{source.id}</span> {source.title}
               </button>
             </li>
           ))}
@@ -122,7 +126,7 @@ export function CitedText({ content, sources, footer }: { content: string; sourc
 
 export function FallbackTag() {
   return (
-    <Tag tone="flag" title="No language model is configured. The text is assembled from query results with fixed wording.">
+    <Tag tone="warn" title="No language model is configured. The text is assembled from query results with fixed wording.">
       Written without a language model
     </Tag>
   )
@@ -130,13 +134,13 @@ export function FallbackTag() {
 
 export function ReportPanel({ report }: { report: Report }) {
   return (
-    <article className="border-l-2 border-flag pl-5" aria-label={report.title}>
-      <header className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+    <article aria-label={report.title}>
+      <header className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1">
         <h3 className="text-lg">{report.title}</h3>
         {report.is_fallback ? <FallbackTag /> : <Tag>{report.provider}</Tag>}
         <span className="text-xs text-ink-3">{fmtStamp(report.generated_at)}</span>
       </header>
-      <CitedText content={report.content} sources={report.sources} />
+      <CitedText wide content={report.content} sources={report.sources} />
     </article>
   )
 }

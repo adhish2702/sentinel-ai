@@ -1,6 +1,7 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { type ApiError, toApiError } from '@/api/error'
+import { Icon, type IconName } from '@/app/icons'
 import { cx } from '@/lib/cx'
 import { Button } from './Button'
 
@@ -13,7 +14,7 @@ export function SkeletonRows({ rows = 8, className }: { rows?: number; className
     <div role="status" className={className}>
       <span className="sr-only">Loading</span>
       {Array.from({ length: rows }, (_, index) => (
-        <div key={index} className="flex h-(--row) items-center gap-4 border-b border-line">
+        <div key={index} className="flex h-(--row) items-center gap-4 border-b border-line last:border-b-0">
           <Skeleton className="h-3 w-5" />
           <Skeleton className={cx('h-3', index % 3 === 0 ? 'w-2/5' : index % 3 === 1 ? 'w-1/3' : 'w-1/2')} />
           <Skeleton className="ml-auto h-3 w-10" />
@@ -24,12 +25,26 @@ export function SkeletonRows({ rows = 8, className }: { rows?: number; className
   )
 }
 
-export function Empty({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+/** Nothing here yet: an empty centre circle, what is missing and what to do about it. */
+export function Empty({
+  title,
+  children,
+  action,
+  icon = 'matches',
+}: {
+  title: string
+  children?: ReactNode
+  action?: ReactNode
+  icon?: IconName
+}) {
   return (
-    <div className="border-l-2 border-edge py-2 pl-4">
+    <div className="flex flex-col items-center px-4 py-8 text-center">
+      <span className="mb-3 grid size-12 place-items-center rounded-full border border-edge bg-raise/60 text-ink-2">
+        <Icon name={icon} className="size-5" />
+      </span>
       <p className="font-semibold">{title}</p>
-      {children && <div className="mt-1 max-w-[62ch] text-sm text-ink-2">{children}</div>}
-      {action && <div className="mt-3">{action}</div>}
+      {children && <div className="mt-1 max-w-[52ch] text-sm text-pretty text-ink-2">{children}</div>}
+      {action && <div className="mt-4">{action}</div>}
     </div>
   )
 }
@@ -45,22 +60,25 @@ export function ErrorNote({ error, onRetry, what }: { error: unknown; onRetry?: 
   const problem = toApiError(error)
   const untrained = problem.kind === 'unavailable'
   return (
-    <div role="alert" className={cx('border-l-2 py-2 pl-4', untrained ? 'border-flag' : 'border-loss')}>
-      <p className="font-semibold">
-        {TITLES[problem.kind] ?? (what ? `Could not load ${what}` : 'Something went wrong')}
-      </p>
-      <p className="mt-1 max-w-[62ch] text-sm text-ink-2">{problem.message}</p>
-      {untrained && (
-        <p className="mt-1 max-w-[62ch] text-sm text-ink-2">
-          This view reads the output of a model that has not been trained on this installation. An administrator can
-          train it under Models. Nothing is estimated in the meantime.
+    <div role="alert" className={cx('flex gap-3 rounded-md border p-4', untrained ? 'border-warn/35 bg-warn/8' : 'border-loss/40 bg-loss/8')}>
+      <Icon name="alert" className={cx('mt-0.5 size-5 shrink-0', untrained ? 'text-warn' : 'text-loss')} />
+      <div className="min-w-0">
+        <p className="font-semibold">
+          {TITLES[problem.kind] ?? (what ? `Could not load ${what}` : 'Something went wrong')}
         </p>
-      )}
-      {onRetry && (
-        <Button size="sm" className="mt-3" onClick={onRetry}>
-          Try again
-        </Button>
-      )}
+        <p className="mt-1 max-w-[62ch] text-sm text-ink-2">{problem.message}</p>
+        {untrained && (
+          <p className="mt-1 max-w-[62ch] text-sm text-ink-2">
+            This view reads the output of a model that has not been trained on this installation. An administrator can
+            train it under Model Intelligence. Nothing is estimated in the meantime.
+          </p>
+        )}
+        {onRetry && problem.kind !== 'invalid' && problem.kind !== 'not_found' && (
+          <Button size="sm" className="mt-3" onClick={onRetry}>
+            Try again
+          </Button>
+        )}
+      </div>
     </div>
   )
 }

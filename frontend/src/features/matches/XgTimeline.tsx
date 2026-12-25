@@ -83,7 +83,7 @@ export function XgTimeline({
               d={stepPath(side === 'home' ? home : away, end, x, y)}
               fill="none"
               stroke={color[side]}
-              strokeWidth="2"
+              strokeWidth="2.25"
               strokeLinejoin="round"
             />
           ))}
@@ -128,7 +128,7 @@ export function XgTimeline({
                         fontSize="11.5"
                         fontWeight="600"
                         fill="var(--color-ink)"
-                        stroke="var(--color-night)"
+                        stroke="var(--color-sheet)"
                         strokeWidth="3"
                         paintOrder="stroke"
                       >
@@ -139,7 +139,7 @@ export function XgTimeline({
                 ) : (
                   <circle cx={cx} cy={cy} r="2.2" fill={color[point.side]} />
                 )}
-                {active && <circle cx={cx} cy={cy} r="8.5" fill="none" stroke="var(--color-flag)" strokeWidth="2" />}
+                {active && <circle cx={cx} cy={cy} r="8.5" fill="none" stroke="var(--color-accent)" strokeWidth="2" />}
               </g>
             )
           })}
