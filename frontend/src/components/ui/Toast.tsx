@@ -23,7 +23,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={push}>
       {children}
-      <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex flex-col items-center gap-2 sm:left-auto sm:items-end">
+      <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-[calc(1rem+max(var(--tabs),var(--inset-bottom)))] z-50 flex flex-col items-center gap-2 sm:left-auto sm:items-end">
         {items.map((item) => (
           <div key={item.id} className="pointer-events-auto flex max-w-sm animate-toast items-start gap-3 float px-4 py-3 text-sm">
             <span className={item.tone === 'good' ? 'mt-0.5 text-accent' : 'mt-0.5 text-loss'}>

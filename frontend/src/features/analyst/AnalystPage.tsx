@@ -14,6 +14,7 @@ import { Popover } from '@/components/ui/Popover'
 import { ErrorNote, Skeleton } from '@/components/ui/States'
 import { useToast } from '@/components/ui/Toast'
 import { CitedText } from '@/features/reports/ReportPanel'
+import { copyText } from '@/lib/clipboard'
 import { cx } from '@/lib/cx'
 import { fmtInt, fmtStamp } from '@/lib/format'
 import type { ChatMessage, ChatSession } from '@/types/api'
@@ -226,7 +227,7 @@ function Composer({ draft, busy, onDraft, onSend }: { draft: string; busy: boole
   const box = useRef<HTMLTextAreaElement>(null)
   return (
     <form
-      className="sticky bottom-0 z-10 rounded-b-lg bg-sheet px-3 pt-2 pb-3 sm:px-6 sm:pb-5"
+      className="sticky bottom-(--tabs) z-10 rounded-b-lg bg-sheet px-3 pt-2 pb-3 sm:px-6 sm:pb-5"
       onSubmit={(event) => {
         event.preventDefault()
         onSend()
@@ -359,10 +360,7 @@ function Answer({ message }: { message: ChatMessage }) {
                 type="button"
                 className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 transition-colors hover:bg-raise hover:text-ink"
                 onClick={() => {
-                  navigator.clipboard.writeText(message.content).then(
-                    () => toast('Answer copied'),
-                    () => toast('The browser did not allow copying', 'bad'),
-                  )
+                  void copyText(message.content).then((copied) => (copied ? toast('Answer copied') : toast('The browser did not allow copying', 'bad')))
                 }}
               >
                 <Icon name="report" className="size-3.5" />

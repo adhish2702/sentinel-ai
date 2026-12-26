@@ -5,6 +5,7 @@ import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Too
 import { api } from '@/api/endpoints'
 import { toApiError } from '@/api/error'
 import { isFinished, q } from '@/api/queries'
+import { onServer } from '@/api/server'
 import { Icon } from '@/app/icons'
 import { ChartWithTable } from '@/components/charts/ChartWithTable'
 import { AXIS, CURSOR, GRID, TooltipBox } from '@/components/charts/theme'
@@ -103,7 +104,7 @@ function Unfinished({ data }: { data: VideoAnalysis }) {
           controls
           muted
           preload="metadata"
-          src={data.media.source_video_url}
+          src={onServer(data.media.source_video_url)}
           className="aspect-video w-full rounded-lg border border-line bg-black"
           aria-label="Uploaded clip"
         />
@@ -118,6 +119,7 @@ function Analysis({ data, result }: { data: VideoAnalysis; result: VideoResult }
   const [time, setTime] = useState(0)
   const [picked, setPicked] = useState<number | null>(null)
   const { summary, processing, video } = result
+  const clip = shown === 'annotated' ? data.media.annotated_video_url : data.media.source_video_url
 
   // Smooth marker movement while playing: timeupdate alone fires only about four times a second.
   useEffect(() => {
@@ -162,8 +164,8 @@ function Analysis({ data, result }: { data: VideoAnalysis; result: VideoResult }
             muted
             playsInline
             preload="metadata"
-            poster={data.media.thumbnail_url ?? undefined}
-            src={(shown === 'annotated' ? data.media.annotated_video_url : data.media.source_video_url) ?? undefined}
+            poster={data.media.thumbnail_url ? onServer(data.media.thumbnail_url) : undefined}
+            src={clip ? onServer(clip) : undefined}
             className="aspect-video w-full rounded-md bg-black"
             aria-label={shown === 'annotated' ? 'Clip with players and ball marked' : 'Original clip'}
           />

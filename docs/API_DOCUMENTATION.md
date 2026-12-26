@@ -45,6 +45,8 @@ Video analysis, training, imports and drift checks answer at once with a job. As
 | --- | --- | --- |
 | GET | `/health` | Liveness; does not touch the database |
 | GET | `/public/overview` | Headline numbers for the landing page |
+| GET | `/public/phone` | Address for phones in the home network and the Android app on offer, each `null` when there is none |
+| GET | `/public/phone/android` | The Android app as a file, `404` before it was built |
 
 ### Video
 

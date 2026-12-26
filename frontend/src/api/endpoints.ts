@@ -38,6 +38,8 @@ export interface AnomalyQuery {
 export const api = {
   publicOverview: (signal: Signal) => request<T.DashboardSummary>('/public/overview', { signal }),
 
+  phoneAccess: (signal: Signal) => request<T.PhoneAccess>('/public/phone', { signal }),
+
   register: (body: T.RegisterIn) => post<T.TokenOut>('/auth/register', body),
   login: (body: T.LoginIn) => post<T.TokenOut>('/auth/login', body),
   forgotPassword: (body: T.PasswordForgotten) => post<T.ResetLink>('/auth/forgot-password', body),

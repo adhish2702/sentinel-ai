@@ -4,12 +4,14 @@ import { Link, useNavigate } from 'react-router'
 import { api } from '@/api/endpoints'
 import { toApiError } from '@/api/error'
 import { isFinished, q } from '@/api/queries'
+import { onServer } from '@/api/server'
 import { Icon } from '@/app/icons'
 import { Button } from '@/components/ui/Button'
 import { FileDrop, ProgressBar } from '@/components/ui/FileDrop'
 import { Page, Problem, Section } from '@/components/ui/Page'
 import { Empty, QueryView, Skeleton } from '@/components/ui/States'
 import { JobTag } from '@/features/jobs/JobProgress'
+import { phoneSystem } from '@/lib/device'
 import { fmtClock, fmtInt, fmtNum, fmtPct, fmtShare, fmtStamp } from '@/lib/format'
 import type { VideoAnalysis, VideoSummary } from '@/types/api'
 
@@ -45,7 +47,7 @@ export default function VideoListPage() {
       intro="Finds the players and the ball in match footage, follows them from frame to frame and sorts them into teams by kit colour."
     >
       <FileDrop
-        title="Drop a match clip here"
+        title={phoneSystem() ? 'Choose a match clip' : 'Drop a match clip here'}
         hint="MP4, MOV, AVI, MKV or WebM, up to 500 MB. Short clips from one wide camera work best."
         accept=".mp4,.mov,.avi,.mkv,.webm"
         maxBytes={MAX_BYTES}
@@ -106,7 +108,7 @@ function VideoCard({ item }: { item: VideoAnalysis<VideoSummary> }) {
       <div className="relative aspect-video overflow-hidden bg-deck">
         {media.thumbnail_url ? (
           <img
-            src={media.thumbnail_url}
+            src={onServer(media.thumbnail_url)}
             alt=""
             loading="lazy"
             className="size-full object-cover opacity-90 transition-[opacity,transform] duration-300 group-hover:scale-[1.025] group-hover:opacity-100"

@@ -147,7 +147,7 @@ def send_reset_link(email: str) -> None:
                 return
             user_id, to, token = user.id, user.email, create_reset_token(user)
         # In the fragment, which browsers never send: the token stays out of access logs and referrers.
-        link = f"{settings.public_url.rstrip('/')}/reset-password#token={token}"
+        link = f"{settings.web_address()}/reset-password#token={token}"
         # The display name stays out: whoever registered the address could have put a message in it.
         mail.send(to, "Reset your Sentinel AI password", (
             "Someone asked for a new password for your Sentinel AI account.\n\n"

@@ -6,8 +6,10 @@ import datetime as dt
 
 import pytest
 
+from backend.core.config import get_backend_settings
 from backend.core.errors import Unavailable
 from backend.core.middleware import RequestContextMiddleware
+from shared.config import get_settings
 from shared.db.models import Anomaly, ModelVersion
 from tests.integration.seed import NEW, OZIL, SEASON_ID
 
@@ -207,3 +209,35 @@ def test_not_a_number_is_a_validation_error(client, auth_headers):
     answer = client.post(f"{API}/players/rank", headers=auth_headers | {"Content-Type": "application/json"},
                          content='{"weights": {"xa_p90": NaN}, "limit": NaN}')
     assert answer.status_code == 422
+
+
+def test_phones_learn_the_address_and_get_the_app(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(get_settings(), "runtime_dir", tmp_path)
+    # Only this computer can open the default address, so there is none for a phone.
+    assert client.get(f"{API}/public/phone").json() == {"address": None, "android_app": None}
+    assert client.get(f"{API}/public/phone/android").status_code == 404
+
+    monkeypatch.setattr(get_backend_settings(), "public_url", "http://192.168.1.20:5173/")
+    (tmp_path / "app").mkdir()
+    (tmp_path / "app" / "sentinel-ai.apk").write_bytes(b"PK-the-app")
+    answer = client.get(f"{API}/public/phone").json()
+    assert answer["address"] == "http://192.168.1.20:5173"
+    assert answer["android_app"]["size_bytes"] == 10
+    app = client.get(f"{API}/public/phone/android")
+    assert app.content == b"PK-the-app"
+    assert app.headers["content-type"] == "application/vnd.android.package-archive"
+    assert "sentinel-ai.apk" in app.headers["content-disposition"]
+
+
+def test_the_address_for_phones_follows_the_network(client, monkeypatch):
+    monkeypatch.setattr(get_backend_settings(), "public_url", "http://{lan}:5173")
+    for current, shown in (("10.0.0.7", "http://10.0.0.7:5173"), ("192.168.1.20", "http://192.168.1.20:5173"), (None, None)):
+        monkeypatch.setattr("backend.core.config.lan_address", lambda current=current: current)
+        assert client.get(f"{API}/public/phone").json()["address"] == shown
+
+
+def test_the_phone_app_may_call_the_api_from_its_own_origin(client):
+    asked = {"Origin": "http://localhost", "Access-Control-Request-Method": "GET", "Access-Control-Request-Headers": "authorization"}
+    assert client.options(f"{API}/auth/me", headers=asked).headers["access-control-allow-origin"] == "http://localhost"
+    stranger = client.options(f"{API}/auth/me", headers={**asked, "Origin": "http://evil.example"})
+    assert "access-control-allow-origin" not in stranger.headers

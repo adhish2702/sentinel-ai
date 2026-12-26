@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A computer at home has no certificate, so plain HTTP is allowed. Android cannot limit that to a range
+     of addresses: src/api/server.ts accepts http:// only for addresses of a home network. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

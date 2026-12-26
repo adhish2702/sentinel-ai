@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
+import { isNativeApp } from '@/lib/device'
 import { RequireAuth } from './auth'
 import { NotFound, RouteError } from './RouteError'
 
@@ -60,6 +61,7 @@ export const routes: RouteObject[] = [
   { path: '/forgot-password', lazy: page(() => import('@/features/auth/ForgotPasswordPage')) },
   { path: '/reset-password', lazy: page(() => import('@/features/auth/ResetPasswordPage')) },
   { path: '/register', lazy: page(() => import('@/features/auth/RegisterPage')) },
+  { path: '/phone', lazy: page(() => import('@/features/phone/PhonePage')) },
   {
     element: <RequireAuth />,
     children: [
@@ -72,4 +74,14 @@ export const routes: RouteObject[] = [
   { path: '*', element: <NotFound /> },
 ].map((route) => ({ errorElement: <RouteError />, HydrateFallback: LoadingPage, ...route }) as RouteObject)
 
-export const createRouter = () => createBrowserRouter(routes)
+/** The Android app brings its pages along, so it first has to find the computer that answers. */
+export const nativeRoutes: RouteObject[] = [
+  {
+    lazy: page(() => import('@/features/phone/ServerGate')),
+    HydrateFallback: LoadingPage,
+    errorElement: <RouteError />,
+    children: [{ path: '/connect', lazy: page(() => import('@/features/phone/ConnectPage')), errorElement: <RouteError /> }, ...routes],
+  },
+]
+
+export const createRouter = () => createBrowserRouter(isNativeApp() ? nativeRoutes : routes)

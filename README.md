@@ -63,6 +63,9 @@ python scripts/dev.py up                 # API, worker and frontend
 
 Open <http://localhost:5173>. The API describes itself at <http://localhost:8000/docs>.
 
+To use it on a phone, start it with `python scripts/dev.py up --lan` and open <http://localhost:5173/phone>. There is an Android app
+and a home-screen version for the iPhone: [docs/MOBILE.md](docs/MOBILE.md).
+
 The analyst works without a language model. To use one, set `SENTINEL_ANTHROPIC_API_KEY`, or an OpenAI-compatible server, in `.env`.
 
 ## Documentation
@@ -75,6 +78,7 @@ The analyst works without a language model. To use one, set `SENTINEL_ANTHROPIC_
 | [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md) | Endpoints and how to call them |
 | [docs/DATASETS.md](docs/DATASETS.md) | Sources and licences |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Local, Docker Compose, AWS |
+| [docs/MOBILE.md](docs/MOBILE.md) | Android app and iPhone home screen |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md), [docs/TESTING.md](docs/TESTING.md) | Working on the code |
 
 Built with FastAPI, PostgreSQL, scikit-learn, XGBoost, LightGBM, PyTorch, YOLO, FAISS, MLflow, React and TypeScript.

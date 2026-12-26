@@ -43,6 +43,9 @@ export function Button({
   )
 }
 
+/** The look of a button for a plain link: a download, or an address outside the app. */
+export const buttonClass = ({ variant = 'secondary', size = 'md', className }: Shared & { className?: string }) => cx(base, sizes[size], variants[variant], className)
+
 export function ButtonLink({ variant = 'secondary', size = 'md', className, ...rest }: LinkProps & Shared) {
   return <Link className={cx(base, sizes[size], variants[variant], className)} {...rest} />
 }

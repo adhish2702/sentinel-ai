@@ -1,4 +1,5 @@
 import { ApiError, errorFromResponse } from './error'
+import { onServer } from './server'
 import { tokenStore } from './token'
 
 export const API_BASE = '/api/v1'
@@ -16,7 +17,7 @@ export function buildUrl(path: string, query?: Record<string, QueryValue>): stri
     }
   }
   const text = params.toString()
-  return `${API_BASE}${path}${text ? `?${text}` : ''}`
+  return onServer(`${API_BASE}${path}${text ? `?${text}` : ''}`)
 }
 
 interface RequestOptions {

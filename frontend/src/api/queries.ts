@@ -14,6 +14,8 @@ export const pollWhile = (active: boolean, every = 1500) => (active ? every : fa
 export const q = {
   overview: () =>
     queryOptions({ queryKey: ['overview'], queryFn: ({ signal }) => api.publicOverview(signal), staleTime: 5 * MINUTE }),
+  // Asked again while the page is open: the address changes when the computer joins another Wi-Fi.
+  phoneAccess: () => queryOptions({ queryKey: ['phone'], queryFn: ({ signal }) => api.phoneAccess(signal), refetchInterval: 5_000 }),
   me: () => queryOptions({ queryKey: ['me'], queryFn: ({ signal }) => api.me(signal), staleTime: 5 * MINUTE }),
   filters: () =>
     queryOptions({ queryKey: ['filters'], queryFn: ({ signal }) => api.filters(signal), staleTime: 30 * MINUTE }),

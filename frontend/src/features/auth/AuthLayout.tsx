@@ -11,7 +11,7 @@ export function AuthLayout({ title, intro, children }: { title: string; intro: R
   return (
     <div className="flex min-h-dvh flex-col">
       <div className="grid flex-1 lg:grid-cols-[minmax(24rem,2fr)_3fr]">
-        <main className="flex flex-col px-5 py-6 sm:px-10">
+        <main className="flex flex-col px-5 pt-[calc(1.5rem+var(--inset-top))] pb-6 sm:px-10">
           <Link to="/" aria-label="Sentinel AI, home" className="self-start">
             <Wordmark />
           </Link>

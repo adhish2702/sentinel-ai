@@ -1,4 +1,4 @@
-# Project status, 25 December 2026
+# Project status, 26 December 2026
 
 All planned parts are built and run together on the development machine. Nothing has been deployed.
 
@@ -13,13 +13,14 @@ All planned parts are built and run together on the development machine. Nothing
 | 5 | Generative AI | Done without a language model. The two provider adapters have only been tested against simulated replies |
 | 6 | MLOps, CI, Docker, documentation | Done. GitHub Actions builds both Docker images, starts the whole stack and gets an answer from it |
 | 7 | End-to-end verification | Done locally, see below |
+| 8 | Phone: Android app, iPhone home screen | Built and checked in a simulated phone, not yet on a real one |
 
 ## What was checked
 
 | Check | Result |
 | --- | --- |
-| Python tests | 488 passed, 0 failed |
-| Frontend tests | 18 passed; type check, lint and production build clean |
+| Python tests | 501 passed, 0 failed |
+| Frontend tests | 59 passed; type check, lint and production build clean |
 | `scripts/dev.py up` | API, worker and frontend ready after 23 s, all stopped cleanly |
 | Every address in a browser | Content on all of them, no unexpected errors |
 | Journeys in a browser | Sign-in, prediction, scouting, player report, chat, dataset upload and import, video analysis, training, model switch, drift check |
@@ -41,6 +42,7 @@ How to repeat them: [docs/TESTING.md](docs/TESTING.md). Faults found and fixed o
 
 ## Not tested
 
+- The Android app and the iPhone home-screen version on a real phone
 - The Docker stack with data loaded and models trained. CI starts it empty
 - The GPU image, and the workflow for slow tests
 - A real language model (no key on this machine)

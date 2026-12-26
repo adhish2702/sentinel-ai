@@ -25,7 +25,13 @@ from backend.api.routes import (
     predictions,
     videos,
 )
-from backend.core.config import API_PREFIX, APP_VERSION, get_backend_settings, validate_startup_settings
+from backend.core.config import (
+    API_PREFIX,
+    APP_VERSION,
+    PHONE_APP_ORIGIN,
+    get_backend_settings,
+    validate_startup_settings,
+)
 from backend.core.embedded import start_worker, stop_worker
 from backend.core.engines import warm_up
 from backend.core.errors import register_handlers
@@ -84,7 +90,7 @@ def create_app() -> FastAPI:
     app.add_middleware(GZipMiddleware, minimum_size=2048)
     app.add_middleware(RequestContextMiddleware)
     app.add_middleware(
-        CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False,
+        CORSMiddleware, allow_origins=[*settings.cors_origins, PHONE_APP_ORIGIN], allow_credentials=False,
         allow_methods=["GET", "POST", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type", "Range"],
         expose_headers=["X-Request-ID", "Retry-After", "Content-Range", "Accept-Ranges"], max_age=600,
     )

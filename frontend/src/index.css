@@ -109,6 +109,11 @@
   :root {
     color-scheme: dark;
     --row: 2.5rem;
+    /* What the phone keeps for itself: camera and clock at the top, the home bar at the bottom. */
+    --inset-top: env(safe-area-inset-top, 0px);
+    --inset-bottom: env(safe-area-inset-bottom, 0px);
+    /* Height of the tab bar, zero where there is none. */
+    --tabs: 0px;
   }
   :root[data-density='compact'] {
     --row: 2rem;
@@ -116,10 +121,12 @@
   html {
     background: var(--color-night);
     scrollbar-color: var(--color-edge) transparent;
+    -webkit-tap-highlight-color: transparent;
   }
   body {
     @apply bg-night font-sans text-base text-ink antialiased;
     overflow-wrap: break-word;
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
   }
   h1,
   h2,
@@ -455,6 +462,11 @@
   dialog.drawer[open] {
     transform: none;
   }
+  @media (width < 48rem) {
+    dialog.drawer:not([open]) {
+      transform: translateY(100%);
+    }
+  }
   @starting-style {
     dialog.sheet-dialog[open] {
       opacity: 0;
@@ -463,10 +475,34 @@
     dialog.drawer[open] {
       transform: translateX(-100%);
     }
+    @media (width < 48rem) {
+      dialog.drawer[open] {
+        transform: translateY(100%);
+      }
+    }
   }
   dialog::backdrop {
     background: rgb(4 8 16 / 0.7);
     animation: page 0.18s ease-out;
+  }
+
+  .tabbar {
+    height: var(--tabs);
+    padding-bottom: var(--inset-bottom);
+  }
+  @media (width < 48rem) {
+    :root:has(.tabbar) {
+      --tabs: calc(3.75rem + var(--inset-bottom));
+    }
+    /* The keyboard takes half of the screen: the bar gives its room to the page meanwhile. */
+    @media (pointer: coarse) {
+      :root:has(:is(textarea, input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'])):focus) {
+        --tabs: 0px;
+        .tabbar {
+          visibility: hidden;
+        }
+      }
+    }
   }
 
   .prose-report {
@@ -522,6 +558,15 @@
   }
   .prose-report code {
     @apply rounded-sm bg-raise px-1 py-0.5 text-sm;
+  }
+}
+
+/* Safari on a phone zooms into every field with smaller letters. */
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range']),
+  select,
+  textarea {
+    font-size: 1rem;
   }
 }
 

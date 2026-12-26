@@ -1,0 +1,28 @@
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.13.0'
+    }
+}
+
+apply from: "variables.gradle"
+
+// scripts/build_app.py puts the build output elsewhere, because the working copy may be in a synced folder.
+def output = System.getenv('SENTINEL_ANDROID_BUILD')
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    if (output) {
+        layout.buildDirectory = new File(output, name)
+    }
+}
+
+tasks.register('clean', Delete) {
+    delete rootProject.layout.buildDirectory
+}

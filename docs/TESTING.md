@@ -6,8 +6,8 @@
 | `tests/unit/nlp` | 107 | Name recognition, answers, reports, number checks, provider adapters |
 | `tests/unit/mlops` | 52 | Training orchestration, drift, experiments, Docker and Compose files |
 | `tests/unit/cv`, `tests/unit/deep` | 60 | Tracking and distances on drawn clips with known answers, networks, sequences, anomaly scores |
-| `tests/integration` | 160 | API with a real PostgreSQL database: access, password reset, uploads, jobs, worker, many requests at once |
-| `frontend/src/**/*.test.ts(x)` | 30 | Routing, error pages, password reset, search, notifications, chat, report text, model names, scouting profiles, video positions |
+| `tests/integration` | 163 | API with a real PostgreSQL database: access, password reset, phones, uploads, jobs, worker, many requests at once |
+| `frontend/src/**/*.test.ts(x)` | 59 | Routing, error pages, password reset, phone connection, copying, search, notifications, chat, report text, model names, scouting profiles, video positions |
 
 ## Run them
 
@@ -35,3 +35,6 @@ other name, so they never touch the `sentinel` database. No test calls a remote 
 ## Checked by hand
 
 Every page was looked at in Chrome at 390, 768, 1280 and 1920 pixels wide. Not automated: there are no browser tests in the repository.
+
+The pages of the Android app ran in Chrome with Capacitor's own bridge script and a stand-in for the Android side: connecting, sign-in, back
+button, links, a computer that is off. The app file was checked for signature, permissions and personal data.

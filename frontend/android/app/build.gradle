@@ -1,0 +1,58 @@
+apply plugin: 'com.android.application'
+
+// scripts/build_app.py names a file with the signing key. Without one the release build stays unsigned.
+def signing = new Properties()
+def signingFile = System.getenv('SENTINEL_ANDROID_SIGNING')
+if (signingFile) {
+    file(signingFile).withInputStream { signing.load(it) }
+}
+
+android {
+    namespace = "ai.sentinel.football"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "ai.sentinel.football"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode((System.getenv('SENTINEL_ANDROID_VERSION_CODE') ?: '1') as int)
+        versionName new groovy.json.JsonSlurper().parse(file('../../package.json')).version
+        androidResources {
+            // Files that stay out of the app. Vite names start with a letter or an underscore, both are kept.
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        release {
+            if (signingFile) {
+                storeFile file(signing.storeFile)
+                storePassword signing.storePassword
+                keyAlias signing.keyAlias
+                keyPassword signing.keyPassword
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingFile ? signingConfigs.release : null
+        }
+    }
+}
+
+repositories {
+    flatDir {
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.activity:activity:$androidxActivityVersion"
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'

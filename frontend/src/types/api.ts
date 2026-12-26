@@ -764,6 +764,11 @@ export interface ComponentStatus {
   status: 'ok' | 'degraded' | 'down'
   detail: string
 }
+export interface PhoneAccess {
+  /** Null while only the server's own computer can open it. */
+  address: string | null
+  android_app: { size_bytes: number; built_at: string } | null
+}
 export interface SystemStatus {
   version: string
   environment: string

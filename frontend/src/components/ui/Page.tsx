@@ -101,14 +101,14 @@ export function Section({
   title: string
   note?: ReactNode
   actions?: ReactNode
-  children: ReactNode
+  children?: ReactNode
   className?: string
   id?: string
   bare?: boolean
 }) {
   return (
     <section className={cx('min-w-0', !bare && 'panel p-4 sm:p-5', className)} aria-label={title} id={id}>
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+      <div className={cx('flex flex-wrap items-start justify-between gap-x-6 gap-y-3', !!children && 'mb-4')}>
         <div className="min-w-[min(100%,13rem)] flex-1">
           <h2>{title}</h2>
           {note && <div className="mt-0.5 max-w-[78ch] text-sm text-pretty text-ink-2">{note}</div>}

@@ -70,6 +70,16 @@ class PasswordForgotten(BaseModel):
     email: EmailStr
 
 
+class AndroidAppOut(BaseModel):
+    size_bytes: int
+    built_at: dt.datetime
+
+
+class PhoneAccessOut(BaseModel):
+    address: str | None  # null: only this computer can open the server
+    android_app: AndroidAppOut | None  # null: scripts/build_app.py has not run
+
+
 class ResetLinkOut(BaseModel):
     """The same for every address, so that nobody learns which ones have an account."""
 

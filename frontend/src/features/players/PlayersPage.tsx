@@ -258,7 +258,7 @@ function PlayerList({ view }: { view: 'cards' | 'table' }) {
       </FilterBar>
 
       {picked.length > 0 && (
-        <div className="sticky top-18 z-20 mb-4 flex animate-pop flex-wrap items-center gap-x-4 gap-y-2 float py-2.5 pr-2.5 pl-4 text-sm">
+        <div className="sticky top-[calc(4.5rem+var(--inset-top))] z-20 mb-4 flex animate-pop flex-wrap items-center gap-x-4 gap-y-2 float py-2.5 pr-2.5 pl-4 text-sm">
           <span className="min-w-0 flex-1">
             {picked.map((item) => item.name).join(', ')}
             {picked.length >= MAX_COMPARE && <span className="text-ink-2"> (five is the most)</span>}

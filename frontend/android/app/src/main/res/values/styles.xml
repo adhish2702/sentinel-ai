@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="Theme.AppCompat.NoActionBar">
+        <item name="colorPrimary">@color/deck</item>
+        <item name="colorPrimaryDark">@color/night</item>
+        <item name="colorAccent">@color/accent</item>
+        <item name="android:windowBackground">@color/night</item>
+    </style>
+
+    <!-- Capacitor switches to this theme when the activity starts. -->
+    <style name="AppTheme.NoActionBar" />
+
+    <!-- The start screen: the mark on the colour of the first page, so nothing flashes in between. -->
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/night</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_mark</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+    </style>
+</resources>

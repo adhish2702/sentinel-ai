@@ -4,9 +4,11 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { useSession } from '@/app/auth'
 import { api } from '@/api/endpoints'
 import { toApiError } from '@/api/error'
+import { hostOf, serverStore } from '@/api/server'
 import { tokenStore } from '@/api/token'
 import { TextField } from '@/components/ui/Controls'
 import { Notice, Problem } from '@/components/ui/Page'
+import { isInstalled, isNativeApp, phoneSystem } from '@/lib/device'
 import { safeNext } from '@/lib/urlState'
 import { AuthLayout } from './AuthLayout'
 import { KickButton } from './KickButton'
@@ -67,6 +69,28 @@ export default function SignInPage() {
         {problem && <Problem>{problem.message}</Problem>}
         <KickButton busy={login.isPending}>Sign in</KickButton>
       </form>
+      <PhoneHint />
     </AuthLayout>
+  )
+}
+
+/** The app says which computer it talks to. A phone that is still in its browser is shown the way to the app. */
+function PhoneHint() {
+  if (isNativeApp())
+    return (
+      <p className="mt-6 text-sm text-ink-2">
+        Connected to {hostOf(serverStore.get())}.{' '}
+        <Link to="/connect" className="link-draw">
+          Change
+        </Link>
+      </p>
+    )
+  if (!phoneSystem() || isInstalled()) return null
+  return (
+    <p className="mt-6 text-sm">
+      <Link to="/phone" className="link-draw">
+        Get the app on this phone
+      </Link>
+    </p>
   )
 }

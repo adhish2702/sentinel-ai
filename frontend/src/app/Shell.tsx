@@ -12,6 +12,7 @@ import { isActive, NAV, type NavEntry } from './nav'
 import { Notifications } from './Notifications'
 import { useApplyPreferences } from './preferences'
 import { SearchDialog } from './Search'
+import { TabBar } from './TabBar'
 
 const COLLAPSE_KEY = 'sentinel.nav'
 
@@ -64,7 +65,8 @@ function Navigation({ collapsed = false }: { collapsed?: boolean }) {
   )
 }
 
-/** The same navigation on a phone: a native dialog, so focus and Escape are taken care of. */
+/** The same navigation on a small screen: a native dialog, so focus and Escape are taken care of. It comes from
+    the side where the menu button is, and on a phone from the tab bar at the bottom. */
 function Drawer({ onClose }: { onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -81,10 +83,13 @@ function Drawer({ onClose }: { onClose: () => void }) {
         onClose()
       }}
       // The backdrop belongs to the dialog itself, so a click on it lands here.
-      onPointerDown={(event) => event.target === event.currentTarget && event.clientX > event.currentTarget.getBoundingClientRect().right && onClose()}
-      className="drawer m-0 h-dvh max-h-none w-72 max-w-[86vw] border-0 border-r border-line bg-deck p-0 text-ink lg:hidden"
+      onPointerDown={(event) => {
+        const box = event.currentTarget.getBoundingClientRect()
+        if (event.target === event.currentTarget && (event.clientX > box.right || event.clientY < box.top)) onClose()
+      }}
+      className="drawer m-0 border-0 border-line bg-deck p-0 text-ink max-md:mt-auto max-md:max-h-[86dvh] max-md:w-full max-md:max-w-none max-md:rounded-t-lg max-md:border-t max-md:pb-(--inset-bottom) md:h-dvh md:max-h-none md:w-72 md:border-r lg:hidden"
     >
-      <div className="flex h-full flex-col">
+      <div className="flex h-full max-h-[inherit] flex-col md:pt-(--inset-top)">
         <div className="flex h-16 shrink-0 items-center justify-between pr-3 pl-5">
           <Wordmark />
           <button type="button" aria-label="Close menu" onClick={onClose} className="grid size-10 place-items-center rounded-md text-ink-2 hover:bg-raise hover:text-ink">
@@ -217,12 +222,12 @@ export default function Shell() {
         <Navigation collapsed={collapsed} />
       </aside>
 
-      <div className="relative flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-40 flex h-16 items-center gap-2 border-b border-line bg-night/88 px-3 backdrop-blur-md sm:gap-3 sm:px-5 lg:px-6">
-          <button type="button" onClick={() => setDrawer(true)} aria-label="Open menu" aria-expanded={drawer} className={cx(TOOL, 'lg:hidden')}>
+      <div className="relative flex min-w-0 flex-1 flex-col pb-(--tabs)">
+        <header className="sticky top-0 z-40 flex h-[calc(4rem+var(--inset-top))] items-center pt-(--inset-top) gap-2 border-b border-line bg-night/88 px-3 backdrop-blur-md sm:gap-3 sm:px-5 lg:px-6">
+          <button type="button" onClick={() => setDrawer(true)} aria-label="Open menu" aria-expanded={drawer} className={cx(TOOL, 'max-md:hidden lg:hidden')}>
             <Icon name="menu" className="size-5" />
           </button>
-          <Link to="/dashboard" aria-label="Sentinel AI, overview" className="lg:hidden">
+          <Link to="/dashboard" aria-label="Sentinel AI, overview" className="flex max-md:pl-1.5 lg:hidden">
             <Wordmark compact />
           </Link>
           <button
@@ -257,6 +262,7 @@ export default function Shell() {
         </main>
         <Attribution />
       </div>
+      <TabBar open={drawer} onMore={() => setDrawer(true)} />
       {drawer && <Drawer onClose={() => setDrawer(false)} />}
       {search && <SearchDialog onClose={() => setSearch(false)} />}
       <ScrollRestoration />

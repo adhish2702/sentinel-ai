@@ -3,9 +3,11 @@ import { useState, type FormEvent } from 'react'
 import { api } from '@/api/endpoints'
 import { toApiError } from '@/api/error'
 import { q } from '@/api/queries'
+import { hostOf, serverStore } from '@/api/server'
 import { useSession } from '@/app/auth'
+import { Icon } from '@/app/icons'
 import { readPreferences, useReference, type Density, type Preferences } from '@/app/preferences'
-import { Button } from '@/components/ui/Button'
+import { Button, ButtonLink } from '@/components/ui/Button'
 import { Checkbox, Segmented, Select, TextField } from '@/components/ui/Controls'
 import { DataTable, type Column } from '@/components/ui/DataTable'
 import { Tag } from '@/components/ui/Marks'
@@ -13,6 +15,7 @@ import { Page, Problem, Section } from '@/components/ui/Page'
 import { Monogram } from '@/components/ui/Stat'
 import { QueryView } from '@/components/ui/States'
 import { useToast } from '@/components/ui/Toast'
+import { isNativeApp } from '@/lib/device'
 import { fmtDate, fmtInt, fmtNum, sentence } from '@/lib/format'
 import { newPasswordProblems, PASSWORD_HINT } from '@/lib/password'
 import type { SystemStatus, User } from '@/types/api'
@@ -28,6 +31,7 @@ export default function SettingsPage() {
             <Display user={user} />
             <Password email={user.email} />
           </div>
+          <Phone />
           <System />
           {isAdmin && <Users me={user.id} />}
         </div>
@@ -159,6 +163,28 @@ function Password({ email }: { email: string }) {
         </Button>
       </form>
     </Section>
+  )
+}
+
+function Phone() {
+  if (isNativeApp())
+    return (
+      <Section
+        title="Connection"
+        note={`This phone uses the computer at ${hostOf(serverStore.get())}.`}
+        actions={<ButtonLink to="/connect">Change address</ButtonLink>}
+      />
+    )
+  return (
+    <Section
+      title="Phone app"
+      note="Open Sentinel AI on your phone, in the Wi-Fi of this computer."
+      actions={
+        <ButtonLink to="/phone">
+          <Icon name="phone" /> Set up a phone
+        </ButtonLink>
+      }
+    />
   )
 }
 

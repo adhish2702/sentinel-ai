@@ -1,13 +1,17 @@
 """Run SENTINEL AI locally with one command.
 
 Usage:
-  python scripts/dev.py [up] [--api-port 8000] [--web-port 5173] [--skip worker,frontend]
+  python scripts/dev.py [up] [--lan] [--api-port 8000] [--web-port 5173] [--skip worker,frontend]
   python scripts/dev.py status
   python scripts/dev.py db init|start|stop
 
 ``up`` starts the project PostgreSQL cluster if there is one and it is not running, applies the
 migrations, then runs the API, the worker and the frontend until Ctrl+C. It stops only what it
 started: a database that was already running keeps running.
+
+``--lan`` opens the app to phones in the same Wi-Fi. It serves a finished build instead of the development
+server; the API and the database still answer only this computer. ``--lan 192.168.1.20`` names the address
+when this computer has several.
 
 ``db init`` creates a cluster in SENTINEL_RUNTIME_DIR/pgdata with the user, password, port and
 database of SENTINEL_DATABASE_URL, plus the ``sentinel_test`` database that the tests use.
@@ -16,6 +20,7 @@ database of SENTINEL_DATABASE_URL, plus the ``sentinel_test`` database that the 
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import os
 import shutil
 import signal
@@ -38,6 +43,8 @@ from pg_tools import (
     password_env,
     port_open,
 )
+
+from shared.network import lan_address
 
 ROOT = Path(__file__).resolve().parents[1]
 WINDOWS = os.name == "nt"
@@ -161,11 +168,23 @@ class Service:
         say("stopped", self.name)
 
 
+def web_command(npm: str, port: int, lan: bool) -> list[str]:
+    """The development server, or a finished build that listens on the network."""
+    run = [npm, "--prefix", "frontend", "run"]
+    if not lan:
+        return [*run, "dev", "--", "--port", str(port), "--strictPort"]
+    folder = str(get_settings().runtime_dir / "web")
+    say("building the pages", "frontend")
+    subprocess.run([*run, "build", "--", "--outDir", folder, "--emptyOutDir", "--logLevel", "warn"], cwd=ROOT, check=True)
+    host = "0.0.0.0"  # noqa: S104 (the purpose of --lan)
+    return [*run, "preview", "--", "--outDir", folder, "--host", host, "--port", str(port), "--strictPort"]
+
+
 def _interrupt(*_: object) -> None:
     raise KeyboardInterrupt
 
 
-def up(api_port: int, web_port: int, skip: set[str]) -> int:
+def up(api_port: int, web_port: int, skip: set[str], lan: str | None = None) -> int:
     # a closed terminal or a process manager must clean up exactly like Ctrl+C
     for name in ("SIGTERM", "SIGBREAK", "SIGHUP"):
         if hasattr(signal, name):
@@ -182,6 +201,13 @@ def up(api_port: int, web_port: int, skip: set[str]) -> int:
         if not (ROOT / "frontend" / "node_modules").exists():
             raise SystemExit("Frontend packages are missing. Run: npm --prefix frontend ci")
 
+    follow = lan == ""  # no address given: use the current one, also after a change of the Wi-Fi
+    if follow:
+        lan = lan_address()
+        if lan is None:
+            raise SystemExit("This computer is not in a home network. Connect to the Wi-Fi, or name the address: --lan 192.168.1.20")
+    public = {"SENTINEL_PUBLIC_URL": f"http://{'{lan}' if follow else lan}:{web_port}"} if lan else {}
+
     started_database = start_database() if has_cluster() else False
     services: list[Service] = []
     code = 0
@@ -189,12 +215,12 @@ def up(api_port: int, web_port: int, skip: set[str]) -> int:
         subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=ROOT, check=True)
         if "api" not in skip:
             services.append(Service("api", [sys.executable, "-m", "uvicorn", "backend.main:app", "--port", str(api_port)],
-                                    {}, f"http://localhost:{api_port}/api/v1/health"))
+                                    public, f"http://localhost:{api_port}/api/v1/health"))
         if "worker" not in skip:
             services.append(Service("worker", [sys.executable, "-m", "backend.worker"], {}))
         if "frontend" not in skip:
             services.append(Service(
-                "frontend", [npm, "--prefix", "frontend", "run", "dev", "--", "--port", str(web_port), "--strictPort"],
+                "frontend", web_command(npm, web_port, bool(lan)),
                 {"SENTINEL_API_URL": f"http://localhost:{api_port}"}, f"http://localhost:{web_port}/"))
         waiting, deadline = list(services), time.monotonic() + 90
         while True:
@@ -202,6 +228,11 @@ def up(api_port: int, web_port: int, skip: set[str]) -> int:
                 if service.is_ready():
                     waiting.remove(service)
                     say(f"ready {service.ready_url or ''}".strip(), service.name)
+                    if lan and not waiting:
+                        say(f"phones in the same Wi-Fi: http://{lan}:{web_port}/phone")
+            if follow and not waiting and (now := lan_address()) and now != lan:
+                lan = now
+                say(f"the network changed, phones now use: http://{lan}:{web_port}/phone")
             if waiting and time.monotonic() > deadline:
                 say(f"not ready after 90 seconds: {', '.join(s.name for s in waiting)}")
                 deadline = float("inf")
@@ -214,7 +245,7 @@ def up(api_port: int, web_port: int, skip: set[str]) -> int:
     except KeyboardInterrupt:
         say("stopping")
     except subprocess.CalledProcessError as exc:
-        say(f"migrations failed with code {exc.returncode}")
+        say(f"{'the build' if 'build' in exc.cmd else 'the migrations'} failed with code {exc.returncode}")
         code = 1
     finally:
         for service in reversed(services):
@@ -240,6 +271,7 @@ def main() -> int:
     parser.add_argument("--api-port", type=int, default=8000)
     parser.add_argument("--web-port", type=int, default=5173)
     parser.add_argument("--skip", default="", help="comma-separated: api, worker, frontend")
+    parser.add_argument("--lan", nargs="?", const="", metavar="ADDRESS", help="open the app to phones in the same Wi-Fi")
     args = parser.parse_args()
     skip = {name for name in args.skip.split(",") if name}
     if skip - {"api", "worker", "frontend"}:
@@ -256,7 +288,14 @@ def main() -> int:
         return 0
     if args.command == "status":
         return status(args.api_port, args.web_port)
-    return up(args.api_port, args.web_port, skip)
+    if args.lan is not None and "frontend" in skip:
+        parser.error("--lan needs the frontend")
+    if args.lan:
+        try:
+            ipaddress.ip_address(args.lan)
+        except ValueError:
+            parser.error("--lan takes an address such as 192.168.1.20")
+    return up(args.api_port, args.web_port, skip, args.lan)
 
 
 if __name__ == "__main__":

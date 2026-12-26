@@ -9,9 +9,12 @@ import email_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from shared.config import REPO_ROOT, get_settings
+from shared.network import lan_address
 
 API_PREFIX = "/api/v1"
 APP_VERSION = "0.1.0"
+# The pages inside the Android app come from here (server.androidScheme in frontend/capacitor.config.ts).
+PHONE_APP_ORIGIN = "http://localhost"
 MIN_SECRET_LENGTH = 32
 
 
@@ -42,8 +45,9 @@ class BackendSettings(BaseSettings):
     password_resets_per_account_per_hour: int = 5
     password_resets_per_ip_per_hour: int = 30
 
-    # Where people open the app. Links in mails start with it; the Host header of a request is never
-    # used, because whoever asks for a reset could choose it.
+    # Where people open the app: the start of links in mails and the address shown for phones. The Host
+    # header of a request is never used, because whoever asks for a reset could choose it. "{lan}" stands for
+    # the address of this computer in its home network, whatever that is at the moment.
     public_url: str = "http://localhost:5173"
     password_reset_minutes: int = 30
 
@@ -58,6 +62,11 @@ class BackendSettings(BaseSettings):
     # Threads that run the plain ``def`` routes, and requests that may use the database at once. Kept
     # below pool_size + max_overflow (20) of the database pool so that nobody queues for a connection.
     request_threads: int = 16
+
+    def web_address(self) -> str:
+        """``public_url`` as it is right now, without a slash at the end."""
+        address = self.public_url.rstrip("/")
+        return address.replace("{lan}", lan_address() or "localhost") if "{lan}" in address else address
 
 
 @lru_cache
